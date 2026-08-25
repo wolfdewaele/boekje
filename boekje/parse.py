@@ -106,5 +106,5 @@ def filter_transactions(
     return [
         txn
         for txn in transactions
-        if txn.amount < 0 and start <= txn.date <= end
+        if txn.amount != 0 and start <= txn.date <= end
     ]

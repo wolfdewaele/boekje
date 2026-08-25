@@ -1,6 +1,7 @@
 from datetime import date
 from pathlib import Path
 from zipfile import ZipFile
+import re
 
 import pytest
 
@@ -24,26 +25,32 @@ def test_leftover_codes_are_unique_card_merchants():
     assert not any("DELHAIZE" in code for code in codes)
 
 
-def test_excel_has_transactions_summary_and_sumif(tmp_path):
+def test_excel_has_to_repay_first_and_written_total(tmp_path):
     rows = prepare_rows(
         filter_transactions(load_transactions(FIXTURE), date(2026, 4, 1), date(2026, 5, 31))
     )
     out = tmp_path / "report.xlsx"
     write_report(str(out), rows, date(2026, 4, 1), date(2026, 5, 31))
+    repay_rows = [row for row in rows if row.include == "Yes"]
+    expected_total = round(sum(row.amount for row in repay_rows), 2)
 
     with ZipFile(out) as zf:
         names = zf.namelist()
         assert "xl/worksheets/sheet1.xml" in names
         assert "xl/worksheets/sheet2.xml" in names
+        assert "xl/worksheets/sheet3.xml" in names
         workbook = zf.read("xl/workbook.xml").decode("utf-8")
-        assert "Transactions" in workbook
-        assert "Repay summary" in workbook
-        summary = zf.read("xl/worksheets/sheet2.xml").decode("utf-8")
-        assert "SUMIF(Transactions!E:E" in summary
-        assert "COUNTIF(Transactions!E:E" in summary
-        sheet1 = zf.read("xl/worksheets/sheet1.xml").decode("utf-8")
-        assert "Yes" in sheet1
-        assert "No" in sheet1
+        sheet_names = re.findall(r"<sheet name=\"([^\"]+)\"", workbook)
+        assert sheet_names == ["To repay", "Transactions", "Repay summary"]
+        blob = b"".join(zf.read(name) for name in zf.namelist()).decode("utf-8", errors="ignore")
+        assert "Raw description" in blob
+        assert "April pocket money" not in blob
+        summary = zf.read("xl/worksheets/sheet3.xml").decode("utf-8")
+        assert str(expected_total) in summary
+        assert "SUMIF" not in summary
+        transactions = zf.read("xl/worksheets/sheet2.xml").decode("utf-8")
+        assert "Yes" in transactions or "Yes" in blob
+        assert "No" in blob
 
 
 def _april_rows():

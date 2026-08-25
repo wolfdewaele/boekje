@@ -1,6 +1,7 @@
 from datetime import date
 from pathlib import Path
 from zipfile import ZipFile
+import re
 
 import pytest
 
@@ -49,9 +50,10 @@ def test_real_export_row_counts_and_flags(tmp_path):
 
     out = tmp_path / "real_report.xlsx"
     write_report(str(out), rows, date(2026, 4, 1), date(2026, 5, 31))
+    expected = round(sum(row.amount for row in rows if row.include == "Yes"), 2)
     with ZipFile(out) as zf:
         workbook = zf.read("xl/workbook.xml").decode("utf-8")
-        summary = zf.read("xl/worksheets/sheet2.xml").decode("utf-8")
-        assert "Transactions" in workbook
-        assert "Repay summary" in workbook
-        assert "SUMIF(Transactions!E:E" in summary
+        sheet_names = re.findall(r"<sheet name=\"([^\"]+)\"", workbook)
+        assert sheet_names == ["To repay", "Transactions", "Repay summary"]
+        summary = zf.read("xl/worksheets/sheet3.xml").decode("utf-8")
+        assert str(expected) in summary

@@ -13,11 +13,11 @@
   <div class="page">
     <header class="masthead">
       <div>
-        <p class="eyebrow">KBC · outgoing payments</p>
+        <p class="eyebrow">KBC · payments</p>
         <h1 id="app-title">Wolf's boekje</h1>
       </div>
       <div class="masthead-side">
-        <p class="lede">Drop a bank export, tick what your parents should repay, then open the spreadsheet.</p>
+        <p class="lede">Drop a bank export, tick what your parents should repay, then open the spreadsheet. Money in is shown so you can see what paid for the expenses.</p>
         <button type="button" class="ghost" id="open-settings">Looks &amp; name</button>
       </div>
     </header>
@@ -82,7 +82,7 @@
 
     <section id="empty" class="empty">
       <ol>
-        <li><strong>Export</strong> outgoing payments from KBC for the month you need.</li>
+        <li><strong>Export</strong> your KBC transactions for the month you need.</li>
         <li><strong>Build</strong> the report — groceries are pre-ticked, the rest is a judgment call.</li>
         <li><strong>Open</strong> the spreadsheet, skim “What”, then send it on.</li>
       </ol>
@@ -104,8 +104,8 @@
           <strong id="stat-review">0</strong>
         </article>
         <article class="stat">
-          <p>Own-account dropped</p>
-          <strong id="stat-internal">0</strong>
+          <p>Money in</p>
+          <strong id="stat-incoming">€0,00</strong>
         </article>
       </div>
 
@@ -124,13 +124,17 @@
       </div>
 
       <div class="table-head">
-        <nav class="filters" aria-label="Filter rows">
-          <button type="button" data-filter="all" class="active">All</button>
-          <button type="button" data-filter="yes">To repay</button>
-          <button type="button" data-filter="review">Need a look</button>
-          <button type="button" data-filter="no">Not ticked</button>
-        </nav>
-        <p class="hint">Grey text is only the shop or person — type what it really was. Use Save place for regular expenses.</p>
+        <div class="table-tools">
+          <nav class="filters" aria-label="Filter rows">
+            <button type="button" data-filter="all" class="active">All</button>
+            <button type="button" data-filter="yes">To repay</button>
+            <button type="button" data-filter="review">Need a look</button>
+            <button type="button" data-filter="incoming">Money in</button>
+            <button type="button" data-filter="no">Not ticked</button>
+          </nav>
+          <button type="button" id="sort-repay" class="sort-btn active" hidden aria-pressed="true">Highest first</button>
+        </div>
+        <p class="hint">Grey text is only the shop or person — type what it really was. Click <strong>Split</strong> if only part of an expense should be repaid. Rows with a + amount are money in.</p>
       </div>
 
       <div class="table-wrap">
@@ -139,7 +143,7 @@
             <tr>
               <th class="col-date">Date</th>
               <th class="col-what">What</th>
-              <th class="col-amount">Amount</th>
+              <th class="col-amount" id="amount-head">Amount</th>
               <th class="col-repay">Repay</th>
               <th class="col-place">Place</th>
             </tr>
@@ -172,6 +176,52 @@
         <span class="dialog-spacer"></span>
         <button type="button" class="ghost" id="place-cancel">Cancel</button>
         <button type="submit" class="primary" id="place-save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="split-dialog" class="place-dialog">
+    <form id="split-form">
+      <h2>Split this expense</h2>
+      <p class="settings-note">Name both parts and choose how to split the amount. The two amounts must add up to the original.</p>
+      <p class="place-merchant" id="split-original"></p>
+      <div class="split-parts">
+        <fieldset class="split-part">
+          <legend>First part</legend>
+          <label class="settings-field">
+            What
+            <input id="split-what-a" type="text" maxlength="200" placeholder="e.g. Groceries" required>
+          </label>
+          <label class="settings-field">
+            Amount
+            <input id="split-amount-a" type="text" inputmode="decimal" placeholder="0,00" required>
+          </label>
+          <label class="check">
+            <input id="split-repay-a" type="checkbox" checked>
+            <span>Repay this part</span>
+          </label>
+        </fieldset>
+        <fieldset class="split-part">
+          <legend>Second part</legend>
+          <label class="settings-field">
+            What
+            <input id="split-what-b" type="text" maxlength="200" placeholder="e.g. Own snacks" required>
+          </label>
+          <label class="settings-field">
+            Amount
+            <input id="split-amount-b" type="text" inputmode="decimal" placeholder="0,00" required>
+          </label>
+          <label class="check">
+            <input id="split-repay-b" type="checkbox">
+            <span>Repay this part</span>
+          </label>
+        </fieldset>
+      </div>
+      <p class="split-sum" id="split-sum"></p>
+      <div class="dialog-actions">
+        <span class="dialog-spacer"></span>
+        <button type="button" class="ghost" id="split-cancel">Cancel</button>
+        <button type="submit" class="primary" id="split-save">Split</button>
       </div>
     </form>
   </dialog>

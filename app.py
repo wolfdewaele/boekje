@@ -121,11 +121,13 @@ async def inspect(file: UploadFile = File(...)) -> JSONResponse:
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     outgoing = [txn for txn in transactions if txn.amount < 0]
+    incoming = [txn for txn in transactions if txn.amount > 0]
     return JSONResponse(
         {
             "filename": file.filename,
             "parsed": len(transactions),
             "outgoing": len(outgoing),
+            "incoming": len(incoming),
             "start": date_min.isoformat() if date_min else None,
             "end": date_max.isoformat() if date_max else None,
         }
@@ -149,7 +151,8 @@ async def preview(
 
     store = load_categories()
     rows = [row_to_dict(row, store) for row in result.rows]
-    repay = sum(row["amount"] for row in rows if row["include"])
+    repay = sum(row["amount"] for row in rows if row["include"] and not row["incoming"])
+    incoming_total = sum(row["amount"] for row in rows if row["incoming"])
     return JSONResponse(
         {
             "filename": file.filename,
@@ -159,8 +162,10 @@ async def preview(
             "kept": result.kept,
             "dropped_internal": result.dropped_internal,
             "count": len(rows),
-            "selected": sum(1 for row in rows if row["include"]),
-            "needs_review": sum(1 for row in rows if row["needs_review"]),
+            "selected": sum(1 for row in rows if row["include"] and not row["incoming"]),
+            "needs_review": sum(1 for row in rows if row["needs_review"] and not row["incoming"]),
+            "incoming_count": sum(1 for row in rows if row["incoming"]),
+            "incoming_total": round(incoming_total, 2),
             "leftover_codes": result.leftover_codes,
             "repay_total": round(repay, 2),
             "skipped_ai": skip,

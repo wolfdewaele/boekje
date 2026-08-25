@@ -27,10 +27,10 @@ class PipelineResult:
 
 def inspect_csv(raw: bytes) -> tuple[list[Transaction], date | None, date | None]:
     transactions = load_transactions_from_bytes(raw)
-    outgoing = [txn for txn in transactions if txn.amount < 0]
-    if not outgoing:
+    dated = [txn for txn in transactions if txn.amount != 0]
+    if not dated:
         return transactions, None, None
-    return transactions, min(txn.date for txn in outgoing), max(txn.date for txn in outgoing)
+    return transactions, min(txn.date for txn in dated), max(txn.date for txn in dated)
 
 
 def run_pipeline(raw: bytes, start: date, end: date, *, skip_ai: bool) -> PipelineResult:
@@ -53,6 +53,10 @@ def run_pipeline(raw: bytes, start: date, end: date, *, skip_ai: bool) -> Pipeli
 
 
 def row_status(row: ReportRow) -> str:
+    if row.incoming:
+        return "incoming"
+    if row.what_source == "split":
+        return "split"
     if row.what_source == "custom":
         return "custom"
     if row.kind == "cash":
@@ -69,7 +73,9 @@ def row_status(row: ReportRow) -> str:
 
 
 def row_needs_what(row: ReportRow) -> bool:
-    if row.what_source in {"memo", "custom", "ai"}:
+    if row.incoming:
+        return False
+    if row.what_source in {"memo", "custom", "ai", "split"}:
         return False
     if is_grocery_or_pharmacy(f"{row.merchant} {row.what} {row.description}"):
         return False
@@ -80,8 +86,8 @@ def row_to_dict(row: ReportRow, categories: dict[str, dict] | None = None) -> di
     status = row_status(row)
     needs_what = row_needs_what(row)
     store = categories if categories is not None else load_categories()
-    saved = lookup(row.merchant, store) or {}
-    remembered = bool(saved) or row.what_source == "custom"
+    saved = {} if row.incoming else (lookup(row.merchant, store) or {})
+    remembered = bool(saved) or (row.what_source == "custom" and not row.incoming)
     return {
         "date": row.date.isoformat(),
         "description": row.description,
@@ -98,6 +104,7 @@ def row_to_dict(row: ReportRow, categories: dict[str, dict] | None = None) -> di
         "what_source": row.what_source,
         "remembered": remembered,
         "saved_category": str(saved.get("category") or saved.get("what") or ""),
+        "incoming": bool(row.incoming),
     }
 
 
@@ -117,11 +124,55 @@ def row_from_dict(payload: dict) -> ReportRow:
         merchant=str(payload.get("merchant") or ""),
         needs_ai=bool(payload.get("needs_ai")),
         what_source=str(payload.get("what_source") or "place"),
+        incoming=bool(payload.get("incoming")),
     )
 
 
 def apply_edits(rows: list[dict]) -> list[ReportRow]:
     return [row_from_dict(item) for item in rows]
+
+
+def _cents(amount: float) -> int:
+    return int(round(float(amount) * 100))
+
+
+def split_row(
+    row: ReportRow,
+    *,
+    first_what: str,
+    first_amount: float,
+    first_include: bool,
+    second_what: str,
+    second_include: bool,
+) -> tuple[ReportRow, ReportRow]:
+    if row.incoming:
+        raise ValueError("Money in cannot be split.")
+    first_label = (first_what or "").strip()
+    second_label = (second_what or "").strip()
+    if not first_label or not second_label:
+        raise ValueError("Name both parts before splitting.")
+    total_cents = _cents(row.amount)
+    first_cents = _cents(first_amount)
+    if first_cents <= 0 or first_cents >= total_cents:
+        raise ValueError("Each part must be more than 0 and less than the full amount.")
+    second_cents = total_cents - first_cents
+    first = replace(
+        row,
+        what=first_label,
+        amount=first_cents / 100,
+        include="Yes" if first_include else "No",
+        needs_ai=False,
+        what_source="split",
+    )
+    second = replace(
+        row,
+        what=second_label,
+        amount=second_cents / 100,
+        include="Yes" if second_include else "No",
+        needs_ai=False,
+        what_source="split",
+    )
+    return first, second
 
 
 def with_edits(row: ReportRow, *, what: str | None = None, include: bool | None = None) -> ReportRow:

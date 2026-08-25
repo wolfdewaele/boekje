@@ -28,11 +28,14 @@ def test_filters_amount_sign_and_inclusive_dates():
         date(2026, 4, 1),
         date(2026, 4, 30),
     )
-    assert all(r.amount < 0 for r in rows)
+    assert any(r.amount < 0 for r in rows)
+    assert any(r.amount > 0 for r in rows)
     assert all(date(2026, 4, 1) <= r.date <= date(2026, 4, 30) for r in rows)
     assert not any(r.date.month == 3 for r in rows)
     assert not any(r.date.month == 5 for r in rows)
-    assert not any(r.amount > 0 for r in rows)
+    incoming = next(r for r in rows if r.amount > 0)
+    assert incoming.counterparty == "MAMA"
+    assert incoming.amount == 150.0
 
 
 def test_date_filter_uses_parsed_dates_not_string_order():

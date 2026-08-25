@@ -59,7 +59,7 @@ De **eerste keer** kan het een minuut duren en heb je internet nodig.
 1. In KBC: exporteer **Alle uitgaven** als **CSV** (niet PDF) voor de periode die je wilt
 2. Sleep dat bestand naar het grijze vak, of klik om het te kiezen
 3. Klik op **Build report**
-4. Vink **Repay** aan bij wat terugbetaald moet worden. Grijze tekst bij **What** is alleen de winkel of persoon — tik in wat het écht was. Voor een vaste uitgave: **Save** in de kolom Place, vul categorie, What en of het altijd terugbetaald wordt.
+4. Vink **Repay** aan bij wat terugbetaald moet worden. Grijze tekst bij **What** is alleen de winkel of persoon — tik in wat het écht was. Alleen een deel terugbetaald? Klik op **Split**, geef beide delen een naam en kies de bedragen. Voor een vaste uitgave: **Save** in de kolom Place, vul categorie, What en of het altijd terugbetaald wordt. Geld dat **binnenkomt** staat er ook bij (met een +), zodat je kunt zien waar uitgaven vandaan komen. Dat geld zit niet in het Excel-bestand.
 5. Klik op **Open spreadsheet**
 6. Stuur dat Excel-bestand (of het totaal) door
 
@@ -122,7 +122,7 @@ The **first time** can take a minute and needs internet.
 1. In KBC, export **Alle uitgaven** as a **CSV** file (not PDF) for the dates you want
 2. Drop that file on the grey box, or click to choose it
 3. Click **Build report**
-4. Tick **Repay** on the lines that should be paid back. Grey text in **What** is only the shop or person — type what it really was. For a regular expense, click **Save** in the Place column and fill in the category, the What text, and whether it should always be repaid.
+4. Tick **Repay** on the lines that should be paid back. Grey text in **What** is only the shop or person — type what it really was. If only part should be repaid, click **Split**, name both parts, and choose the amounts. For a regular expense, click **Save** in the Place column and fill in the category, the What text, and whether it should always be repaid. **Money in** is listed too (with a +) so you can see what paid for the expenses. It is not added to the spreadsheet.
 5. Click **Open spreadsheet**
 6. Send that Excel file (or the total)
 

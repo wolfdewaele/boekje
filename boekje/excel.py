@@ -1,4 +1,4 @@
-"""Write the Transactions + Repay summary workbook."""
+"""Write the To repay, Transactions, and Repay summary workbook."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ import xlsxwriter
 
 from boekje.extract import ReportRow
 
+REPAY_HEADERS = ("Date", "What", "Amount")
 HEADERS = ("Date", "Raw description", "What", "Amount", "Include for repay")
 
 
@@ -17,6 +18,11 @@ def write_report(
     start: date,
     end: date,
 ) -> None:
+    rows = [row for row in rows if not row.incoming]
+    repay_rows = [row for row in rows if row.include == "Yes"]
+    repay_count = len(repay_rows)
+    repay_total = round(sum(row.amount for row in repay_rows), 2)
+
     workbook = xlsxwriter.Workbook(path)
     header_fmt = workbook.add_format({"bold": True, "bg_color": "#1F4E79", "font_color": "white"})
     date_fmt = workbook.add_format({"num_format": "dd/mm/yyyy"})
@@ -24,6 +30,20 @@ def write_report(
     wrap_fmt = workbook.add_format({"text_wrap": True, "valign": "top"})
     label_fmt = workbook.add_format({"bold": True})
     total_fmt = workbook.add_format({"num_format": "€#,##0.00", "bold": True})
+
+    repay_sheet = workbook.add_worksheet("To repay")
+    repay_sheet.freeze_panes(1, 0)
+    repay_sheet.set_column(0, 0, 12)
+    repay_sheet.set_column(1, 1, 42)
+    repay_sheet.set_column(2, 2, 12)
+    for col, header in enumerate(REPAY_HEADERS):
+        repay_sheet.write(0, col, header, header_fmt)
+    for index, row in enumerate(repay_rows, start=1):
+        repay_sheet.write_datetime(index, 0, row.date, date_fmt)
+        repay_sheet.write_string(index, 1, row.what)
+        repay_sheet.write_number(index, 2, row.amount, euro_fmt)
+    if repay_rows:
+        repay_sheet.autofilter(0, 0, len(repay_rows), 2)
 
     sheet = workbook.add_worksheet("Transactions")
     sheet.freeze_panes(1, 0)
@@ -63,8 +83,8 @@ def write_report(
     summary.write(1, 0, "Period end", label_fmt)
     summary.write_datetime(1, 1, end, date_fmt)
     summary.write(3, 0, "Rows marked Yes", label_fmt)
-    summary.write_formula(3, 1, '=COUNTIF(Transactions!E:E,"Yes")')
+    summary.write_number(3, 1, repay_count)
     summary.write(4, 0, "Total to repay", label_fmt)
-    summary.write_formula(4, 1, '=SUMIF(Transactions!E:E,"Yes",Transactions!D:D)', total_fmt)
+    summary.write_number(4, 1, repay_total, total_fmt)
 
     workbook.close()

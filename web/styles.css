@@ -11,6 +11,8 @@
   --warn-soft: color-mix(in srgb, var(--warn) 22%, var(--sheet));
   --cash: #3b4c7a;
   --cash-soft: color-mix(in srgb, var(--cash) 16%, var(--sheet));
+  --in: #156f73;
+  --in-soft: color-mix(in srgb, var(--in) 16%, var(--sheet));
   --shadow: 0 18px 40px color-mix(in srgb, var(--ink) 12%, transparent);
   --radius: 18px;
 }
@@ -60,7 +62,7 @@ h1 {
 }
 
 .lede {
-  max-width: 34ch;
+  max-width: 42ch;
   margin: 0;
   color: var(--muted);
   line-height: 1.45;
@@ -417,6 +419,13 @@ button {
   margin: 8px 2px 10px;
 }
 
+.table-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
 .filters { display: flex; gap: 6px; flex-wrap: wrap; }
 
 .filters button {
@@ -427,10 +436,24 @@ button {
   color: var(--muted);
 }
 
-.filters button.active {
+.filters button.active,
+.sort-btn.active {
   background: var(--ink);
   border-color: var(--ink);
   color: #fff;
+}
+
+.sort-btn {
+  height: 32px;
+  padding: 0 12px;
+  background: #fff;
+  border: 1px solid var(--rule);
+  color: var(--muted);
+  font-weight: 600;
+}
+
+th.sorted {
+  color: var(--stamp);
 }
 
 .hint {
@@ -476,9 +499,10 @@ tbody tr {
 tbody tr:hover { background: color-mix(in srgb, var(--stamp) 6%, var(--sheet)); }
 
 tbody tr.included { background: color-mix(in srgb, var(--stamp) 10%, var(--sheet)); }
+tbody tr.incoming { background: var(--in-soft); }
 
 .col-date { width: 8.5rem; }
-.col-amount { width: 8rem; }
+.col-amount { width: 9rem; text-align: right !important; }
 .col-repay { width: 5.5rem; text-align: center !important; }
 .col-place { width: 7.5rem; text-align: center !important; }
 
@@ -527,11 +551,26 @@ tbody tr.included { background: color-mix(in srgb, var(--stamp) 10%, var(--sheet
   color: var(--stamp);
 }
 
+.split-btn {
+  display: block;
+  margin: 6px 0 0 auto;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: #fff;
+  color: var(--muted);
+  border: 1px solid var(--rule);
+}
+
 .amount {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
-  white-space: nowrap;
 }
+
+.amount-value { white-space: nowrap; }
+
+.amount.incoming { color: var(--in); }
 
 .chip {
   display: inline-block;
@@ -547,6 +586,8 @@ tbody tr.included { background: color-mix(in srgb, var(--stamp) 10%, var(--sheet
 .chip.custom { background: var(--stamp-soft); color: var(--stamp); }
 .chip.unknown, .chip.leftover { background: var(--warn-soft); color: var(--warn); }
 .chip.cash { background: var(--cash-soft); color: var(--cash); }
+.chip.incoming { background: var(--in-soft); color: var(--in); }
+.chip.split { background: color-mix(in srgb, var(--ink) 8%, var(--sheet)); color: var(--muted); }
 .chip.transfer, .chip.direct_debit, .chip.card, .chip.other {
   background: color-mix(in srgb, var(--ink) 8%, var(--sheet));
   color: var(--muted);
@@ -575,6 +616,10 @@ tr.open .raw { display: block; }
   width: 18px;
   height: 18px;
   accent-color: var(--stamp);
+}
+
+.repay-skip {
+  color: var(--muted);
 }
 
 .place-dialog {
@@ -630,6 +675,40 @@ tr.open .raw { display: block; }
   width: auto;
 }
 
+#split-dialog {
+  width: min(560px, calc(100% - 32px));
+}
+
+.split-parts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.split-part {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.split-part legend {
+  font-weight: 600;
+  padding: 0 6px;
+}
+
+.split-part .check {
+  margin-top: 10px;
+}
+
+.split-sum {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
 .place-cell {
   text-align: center;
   padding-top: 10px;
@@ -652,4 +731,5 @@ tr.open .raw { display: block; }
 
   .output-actions { justify-content: stretch; }
   .output-actions button { flex: 1; }
+  .split-parts { grid-template-columns: 1fr; }
 }

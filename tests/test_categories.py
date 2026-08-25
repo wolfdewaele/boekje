@@ -49,6 +49,23 @@ def test_saved_category_does_not_override_memo():
     assert rows[0].what_source == "memo"
 
 
+def test_saved_category_does_not_apply_to_incoming():
+    upsert_category("MAMA", "Family transfer", include=True, category="Family")
+    incoming = _row(
+        merchant="MAMA",
+        what="MAMA",
+        what_source="place",
+        kind="transfer",
+        incoming=True,
+        include="No",
+    )
+    rows = apply_categories([incoming])
+    assert rows[0].incoming is True
+    assert rows[0].include == "No"
+    assert rows[0].what == "MAMA"
+    assert rows[0].what_source == "place"
+
+
 def test_upsert_stores_category_separately_from_what():
     entry = upsert_category("BASIC-FIT BELGIUM BVBA", "Gym membership", include=True, category="Gym")
     saved = lookup("BASIC-FIT BELGIUM BVBA")

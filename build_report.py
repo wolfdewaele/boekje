@@ -53,9 +53,13 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     write_report(args.output, result.rows, args.start, args.end)
+    expenses = sum(1 for row in result.rows if not row.incoming)
+    incoming = len(result.rows) - expenses
     print(
         f"Parsed {result.parsed} rows, kept {result.kept} in range, "
-        f"dropped {result.dropped_internal} internal transfers, wrote {len(result.rows)} to {args.output}."
+        f"dropped {result.dropped_internal} internal transfers, "
+        f"wrote {expenses} expenses to {args.output}"
+        + (f" ({incoming} money in shown in the app only)." if incoming else ".")
     )
     if args.skip_ai and result.leftover_codes:
         print(f"Skipped AI for {len(result.leftover_codes)} leftover merchant code(s).")

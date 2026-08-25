@@ -91,7 +91,7 @@ def apply_categories(rows: list[ReportRow], categories: dict[str, dict] | None =
         return rows
     applied: list[ReportRow] = []
     for row in rows:
-        if row.what_source == "memo":
+        if row.incoming or row.what_source in {"memo", "split"}:
             applied.append(row)
             continue
         entry = lookup(row.merchant, store)

@@ -38,6 +38,7 @@ class ReportRow:
     needs_ai: bool = False
     is_internal_transfer: bool = False
     what_source: str = "place"
+    incoming: bool = False
 
 
 def classify_kind(description: str) -> str:
@@ -126,6 +127,38 @@ def _apply_include(row: ReportRow) -> ReportRow:
     return replace(row, include="No")
 
 
+def _incoming_row(txn: Transaction, kind: str, amount: float) -> ReportRow:
+    merchant = txn.counterparty
+    if kind == "card":
+        merchant = extract_card_merchant(txn.description) or merchant
+    elif kind == "direct_debit" and not merchant:
+        merchant = extract_schuldeiser(txn.description)
+
+    memo_status = memo_kind(txn.memo)
+    if memo_status == "human":
+        what = txn.memo
+        what_source = "memo"
+    elif memo_status == "unknown":
+        what = _unknown_label(merchant or txn.counterparty)
+        what_source = "unknown"
+    else:
+        what = merchant or "Money in"
+        what_source = "place"
+
+    return ReportRow(
+        date=txn.date,
+        description=txn.description,
+        what=what,
+        amount=amount,
+        include="No",
+        kind=kind,
+        merchant=merchant,
+        needs_ai=False,
+        what_source=what_source,
+        incoming=True,
+    )
+
+
 def row_from_transaction(txn: Transaction) -> ReportRow | None:
     kind = classify_kind(txn.description)
     amount = abs(txn.amount)
@@ -139,6 +172,9 @@ def row_from_transaction(txn: Transaction) -> ReportRow | None:
             kind=kind,
             is_internal_transfer=True,
         )
+
+    if txn.amount > 0:
+        return _incoming_row(txn, kind, amount)
 
     if kind == "cash":
         return _apply_include(

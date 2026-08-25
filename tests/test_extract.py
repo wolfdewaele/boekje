@@ -105,6 +105,33 @@ def test_transfer_without_memo_uses_counterparty():
     assert jordan.needs_ai is False
 
 
+def test_incoming_transfer_is_kept_and_not_repaid():
+    incoming = next(r for r in _rows() if r.incoming)
+    assert incoming.what == "April pocket money"
+    assert incoming.merchant == "MAMA"
+    assert incoming.include == "No"
+    assert incoming.needs_ai is False
+    assert incoming.amount == 150.0
+
+
+def test_card_refund_is_incoming_not_grocery():
+    refund = row_from_transaction(
+        Transaction(
+            date=date(2026, 4, 30),
+            amount=9.04,
+            description=(
+                "BETALING VIA BANCONTACT              04-05 30-04-2026 OM 17.37 UUR "
+                "AD DELHAIZE ZEDELGEM BE8210 ZEDELGEM MET KBC-DEBETKAART 5127 88XX XXXX 0000"
+            ),
+            counterparty="",
+            memo="",
+        )
+    )
+    assert refund.incoming is True
+    assert refund.include == "No"
+    assert "DELHAIZE" in refund.merchant
+
+
 def test_leftover_card_codes_need_ai_clear_brands_do_not():
     rows = _rows()
     chargepoint = next(r for r in rows if "CHARGEPOINT" in r.merchant)
