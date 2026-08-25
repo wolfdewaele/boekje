@@ -1,0 +1,110 @@
+"""Shared CSV → report-row pipeline for the CLI and the web UI."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from datetime import date
+
+from boekje.enrich import leftover_codes, enrich_rows
+from boekje.extract import UNKNOWN_WHAT, ReportRow, prepare_rows
+from boekje.parse import Transaction, filter_transactions, load_transactions_from_bytes
+
+
+@dataclass
+class PipelineResult:
+    parsed: int
+    kept: int
+    dropped_internal: int
+    start: date
+    end: date
+    rows: list[ReportRow]
+    leftover_codes: list[str]
+    date_min: date | None
+    date_max: date | None
+
+
+def inspect_csv(raw: bytes) -> tuple[list[Transaction], date | None, date | None]:
+    transactions = load_transactions_from_bytes(raw)
+    outgoing = [txn for txn in transactions if txn.amount < 0]
+    if not outgoing:
+        return transactions, None, None
+    return transactions, min(txn.date for txn in outgoing), max(txn.date for txn in outgoing)
+
+
+def run_pipeline(raw: bytes, start: date, end: date, *, skip_ai: bool) -> PipelineResult:
+    transactions, date_min, date_max = inspect_csv(raw)
+    filtered = filter_transactions(transactions, start, end)
+    dropped = sum(1 for txn in filtered if txn.description.startswith("AUTOMATISCH SPAREN"))
+    rows = enrich_rows(prepare_rows(filtered), skip_ai=skip_ai)
+    return PipelineResult(
+        parsed=len(transactions),
+        kept=len(filtered),
+        dropped_internal=dropped,
+        start=start,
+        end=end,
+        rows=rows,
+        leftover_codes=leftover_codes(rows),
+        date_min=date_min,
+        date_max=date_max,
+    )
+
+
+def row_status(row: ReportRow) -> str:
+    if row.kind == "cash":
+        return "cash"
+    if UNKNOWN_WHAT in (row.what or ""):
+        return "unknown"
+    if row.needs_ai:
+        return "leftover"
+    if row.include == "Yes":
+        return "grocery"
+    if row.kind in {"transfer", "direct_debit"}:
+        return "transfer"
+    return row.kind or "other"
+
+
+def row_to_dict(row: ReportRow) -> dict:
+    status = row_status(row)
+    return {
+        "date": row.date.isoformat(),
+        "description": row.description,
+        "what": row.what,
+        "amount": round(row.amount, 2),
+        "include": row.include == "Yes",
+        "kind": row.kind,
+        "merchant": row.merchant,
+        "needs_ai": row.needs_ai,
+        "needs_review": status in {"cash", "unknown", "leftover"},
+        "status": status,
+    }
+
+
+def row_from_dict(payload: dict) -> ReportRow:
+    include = payload.get("include")
+    if isinstance(include, str):
+        include_flag = include.strip().lower() in {"yes", "true", "1"}
+    else:
+        include_flag = bool(include)
+    return ReportRow(
+        date=date.fromisoformat(str(payload["date"])[:10]),
+        description=str(payload.get("description") or ""),
+        what=str(payload.get("what") or ""),
+        amount=abs(float(payload["amount"])),
+        include="Yes" if include_flag else "No",
+        kind=str(payload.get("kind") or ""),
+        merchant=str(payload.get("merchant") or ""),
+        needs_ai=bool(payload.get("needs_ai")),
+    )
+
+
+def apply_edits(rows: list[dict]) -> list[ReportRow]:
+    return [row_from_dict(item) for item in rows]
+
+
+def with_edits(row: ReportRow, *, what: str | None = None, include: bool | None = None) -> ReportRow:
+    updated = row
+    if what is not None:
+        updated = replace(updated, what=what)
+    if include is not None:
+        updated = replace(updated, include="Yes" if include else "No")
+    return updated

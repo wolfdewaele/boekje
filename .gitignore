@@ -1,0 +1,19 @@
+.env
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+.DS_Store
+Thumbs.db
+
+# Bank exports stay on your computer, never in the project
+*.csv
+!tests/fixtures/sample.csv
+export_BE*.pdf
+
+# Generated reports
+*.xlsx
+reports/

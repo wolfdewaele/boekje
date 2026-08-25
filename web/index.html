@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Boekje — reimbursement report</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="page">
+    <header class="masthead">
+      <div>
+        <p class="eyebrow">KBC · outgoing payments</p>
+        <h1>Boekje</h1>
+      </div>
+      <p class="lede">Drop a bank export, tick what your parents should repay, then open the spreadsheet.</p>
+    </header>
+
+    <section class="setup" aria-label="Import">
+      <label class="dropzone" id="dropzone" for="file-input">
+        <input id="file-input" type="file" accept=".csv,text/csv" hidden>
+        <span class="drop-icon" aria-hidden="true">
+          <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+            <rect x="8" y="4" width="20" height="28" rx="2" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M13 12h10M13 17h10M13 22h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span>
+          <strong id="file-title">Drop your KBC CSV here</strong>
+          <small id="file-meta">Or click to choose · “Alle uitgaven” export</small>
+        </span>
+      </label>
+
+      <div class="controls">
+        <label>
+          From
+          <input id="start" type="date" required>
+        </label>
+        <label>
+          To
+          <input id="end" type="date" required>
+        </label>
+        <label class="check">
+          <input id="use-ai" type="checkbox">
+          <span>Ask Claude to name leftover merchant codes</span>
+        </label>
+        <button id="build" type="button" class="primary" disabled>Build report</button>
+      </div>
+    </section>
+
+    <p id="banner" class="banner" hidden></p>
+
+    <section id="empty" class="empty">
+      <ol>
+        <li><strong>Export</strong> outgoing payments from KBC for the month you need.</li>
+        <li><strong>Build</strong> the report — groceries are pre-ticked, the rest is a judgment call.</li>
+        <li><strong>Open</strong> the spreadsheet, skim “What”, then send it on.</li>
+      </ol>
+    </section>
+
+    <section id="workspace" class="workspace" hidden>
+      <div class="glance" aria-live="polite">
+        <article class="stat total">
+          <p>To repay</p>
+          <strong id="stat-total">€0,00</strong>
+        </article>
+        <article class="stat">
+          <p>Ticked</p>
+          <strong id="stat-selected">0</strong>
+          <small id="stat-count">of 0</small>
+        </article>
+        <article class="stat">
+          <p>Need a look</p>
+          <strong id="stat-review">0</strong>
+        </article>
+        <article class="stat">
+          <p>Own-account dropped</p>
+          <strong id="stat-internal">0</strong>
+        </article>
+      </div>
+
+      <div class="output-bar" id="output-bar">
+        <div>
+          <p class="output-kicker">Your spreadsheet</p>
+          <p class="output-name" id="output-name">Not saved yet</p>
+          <p class="output-path" id="output-path">Open it in Excel or LibreOffice, or download a copy.</p>
+        </div>
+        <div class="output-actions">
+          <button id="open-file" type="button" class="primary">Open spreadsheet</button>
+          <button id="download" type="button" class="ghost">Download .xlsx</button>
+          <button id="open-folder" type="button" class="ghost">Show in folder</button>
+          <button id="copy-total" type="button" class="ghost">Copy total</button>
+        </div>
+      </div>
+
+      <div class="table-head">
+        <nav class="filters" aria-label="Filter rows">
+          <button type="button" data-filter="all" class="active">All</button>
+          <button type="button" data-filter="yes">To repay</button>
+          <button type="button" data-filter="review">Need a look</button>
+          <button type="button" data-filter="no">Not ticked</button>
+        </nav>
+        <p class="hint">Click a row for the raw bank line. Edit “What” if the guess is wrong.</p>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="col-date">Date</th>
+              <th class="col-what">What</th>
+              <th class="col-amount">Amount</th>
+              <th class="col-repay">Repay</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>

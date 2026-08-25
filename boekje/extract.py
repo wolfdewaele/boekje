@@ -1,0 +1,212 @@
+"""Classify KBC rows and fill the 'what' field without calling AI."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, replace
+from datetime import date
+
+from boekje.keywords import is_clear_brand, is_grocery_or_pharmacy
+from boekje.parse import Transaction
+
+CASH_WHAT = "cash withdrawal, unknown further use"
+UNKNOWN_WHAT = "unknown, needs manual entry"
+
+CARD_MERCHANT_RE = re.compile(r"UUR\s+(.+?)\s+MET", re.IGNORECASE)
+SCHULDEISER_RE = re.compile(
+    r"SCHULDEISER\s*:\s*(.+?)(?:\s+REF\.?\s*SCHULDEISER|\s+MANDAATREFERTE|\s+MEDEDELING|$)",
+    re.IGNORECASE,
+)
+UNKNOWN_MEMO_RE = re.compile(
+    r"(no clue|geen idee|geen flauw|\bidk\b|weet het niet|\?{2,})",
+    re.IGNORECASE,
+)
+# Real words: at least one vowel and a letter, not a long digit-heavy code.
+WORD_RE = re.compile(r"[A-Za-zÀ-ÿ]{3,}")
+VOWEL_RE = re.compile(r"[AEIOUYÀ-ÿ]", re.IGNORECASE)
+
+
+@dataclass
+class ReportRow:
+    date: date
+    description: str
+    what: str
+    amount: float
+    include: str = "No"
+    kind: str = ""
+    merchant: str = ""
+    needs_ai: bool = False
+    is_internal_transfer: bool = False
+
+
+def classify_kind(description: str) -> str:
+    text = description.strip()
+    if text.startswith("AUTOMATISCH SPAREN"):
+        return "internal"
+    if text.startswith("GELDOPNEMING"):
+        return "cash"
+    if text.startswith("BETALING VIA"):
+        return "card"
+    if text.startswith("EUROPESE DOMICILIERING"):
+        return "direct_debit"
+    if (
+        text.startswith("INSTANTOVERSCHRIJVING")
+        or text.startswith("OVERSCHRIJVING")
+        or text.startswith("DOORLOPENDE BETALINGSOPDRACHT")
+    ):
+        return "transfer"
+    return "other"
+
+
+def extract_card_merchant(description: str) -> str:
+    match = CARD_MERCHANT_RE.search(description)
+    return match.group(1).strip() if match else ""
+
+
+def extract_schuldeiser(description: str) -> str:
+    match = SCHULDEISER_RE.search(description)
+    return match.group(1).strip() if match else ""
+
+
+def is_unknown_memo(memo: str) -> bool:
+    return bool(memo and UNKNOWN_MEMO_RE.search(memo))
+
+
+def is_payment_reference(memo: str) -> bool:
+    """True for structured payment refs, not human-written memos."""
+    tokens = [tok.strip(".,;:()[]") for tok in memo.split() if tok.strip(".,;:()[]")]
+    if not tokens:
+        return False
+
+    def is_code(token: str) -> bool:
+        if token.isdigit() and len(token) >= 6:
+            return True
+        has_digit = any(ch.isdigit() for ch in token)
+        has_alpha = any(ch.isalpha() for ch in token)
+        if has_digit and has_alpha and len(token) >= 8:
+            return True
+        return False
+
+    code_tokens = [tok for tok in tokens if is_code(tok)]
+    word_tokens = [
+        tok
+        for tok in tokens
+        if WORD_RE.search(tok) and VOWEL_RE.search(tok) and not is_code(tok)
+    ]
+    if not code_tokens:
+        return False
+    # Mostly codes with at most a filler word like "pay"
+    return len(code_tokens) >= max(1, len(word_tokens))
+
+
+def memo_kind(memo: str) -> str:
+    text = (memo or "").strip()
+    if not text:
+        return "empty"
+    if is_unknown_memo(text):
+        return "unknown"
+    if is_payment_reference(text):
+        return "payment_ref"
+    return "human"
+
+
+def _unknown_label(counterparty: str) -> str:
+    if counterparty:
+        return f"{UNKNOWN_WHAT} ({counterparty})"
+    return UNKNOWN_WHAT
+
+
+def _apply_include(row: ReportRow) -> ReportRow:
+    if row.kind == "cash" or row.is_internal_transfer:
+        return replace(row, include="No")
+    haystack = " ".join(part for part in (row.merchant, row.description, row.what) if part)
+    if is_grocery_or_pharmacy(haystack):
+        return replace(row, include="Yes")
+    return replace(row, include="No")
+
+
+def row_from_transaction(txn: Transaction) -> ReportRow | None:
+    kind = classify_kind(txn.description)
+    amount = abs(txn.amount)
+
+    if kind == "internal":
+        return ReportRow(
+            date=txn.date,
+            description=txn.description,
+            what="",
+            amount=amount,
+            kind=kind,
+            is_internal_transfer=True,
+        )
+
+    if kind == "cash":
+        return _apply_include(
+            ReportRow(
+                date=txn.date,
+                description=txn.description,
+                what=CASH_WHAT,
+                amount=amount,
+                kind=kind,
+                merchant=extract_card_merchant(txn.description),
+            )
+        )
+
+    memo_status = memo_kind(txn.memo)
+
+    if kind in {"transfer", "direct_debit", "other"}:
+        merchant = txn.counterparty
+        if kind == "direct_debit" and not merchant:
+            merchant = extract_schuldeiser(txn.description)
+
+        if memo_status == "human":
+            what = txn.memo
+        elif memo_status == "unknown":
+            what = _unknown_label(merchant or txn.counterparty)
+        else:
+            what = merchant or txn.description
+
+        return _apply_include(
+            ReportRow(
+                date=txn.date,
+                description=txn.description,
+                what=what,
+                amount=amount,
+                kind=kind,
+                merchant=merchant,
+            )
+        )
+
+    # Card payments
+    merchant = extract_card_merchant(txn.description)
+    if memo_status == "human":
+        what = txn.memo
+        needs_ai = False
+    elif memo_status == "unknown":
+        what = _unknown_label(merchant)
+        needs_ai = False
+    else:
+        what = merchant or txn.description
+        needs_ai = bool(merchant) and not is_clear_brand(merchant)
+
+    return _apply_include(
+        ReportRow(
+            date=txn.date,
+            description=txn.description,
+            what=what,
+            amount=amount,
+            kind=kind,
+            merchant=merchant,
+            needs_ai=needs_ai,
+        )
+    )
+
+
+def prepare_rows(transactions: list[Transaction]) -> list[ReportRow]:
+    rows: list[ReportRow] = []
+    for txn in transactions:
+        row = row_from_transaction(txn)
+        if row is None or row.is_internal_transfer:
+            continue
+        rows.append(row)
+    rows.sort(key=lambda item: (item.date, item.description))
+    return rows
