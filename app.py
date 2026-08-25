@@ -18,9 +18,11 @@ ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from boekje.categories import forget_category, load_categories, upsert_category
 from boekje.enrich import MissingApiKeyError
 from boekje.excel import write_report
 from boekje.pipeline import apply_edits, inspect_csv, row_to_dict, run_pipeline
+from boekje.settings import PRESETS, load_settings, save_settings
 
 load_dotenv(ROOT / ".env")
 
@@ -35,6 +37,18 @@ class ExportPayload(BaseModel):
     start: date
     end: date
     rows: list[dict] = Field(default_factory=list)
+
+
+class SettingsPayload(BaseModel):
+    name: str | None = None
+    colors: dict | None = None
+
+
+class CategoryPayload(BaseModel):
+    merchant: str
+    what: str = ""
+    include: bool = False
+    category: str = ""
 
 
 def _parse_date(value: str) -> date:
@@ -76,9 +90,28 @@ def _write_payload(payload: ExportPayload) -> Path:
 
 @app.get("/api/status")
 def status() -> dict:
+    settings = load_settings()
     return {
         "has_api_key": bool(os.environ.get("ANTHROPIC_API_KEY", "").strip()),
+        "settings": settings,
+        "presets": PRESETS,
     }
+
+
+@app.get("/api/settings")
+def get_settings() -> dict:
+    return {"settings": load_settings(), "presets": PRESETS}
+
+
+@app.post("/api/settings")
+def update_settings(payload: SettingsPayload) -> dict:
+    body: dict = {}
+    if payload.name is not None:
+        body["name"] = payload.name
+    if payload.colors is not None:
+        body["colors"] = payload.colors
+    settings = save_settings(body)
+    return {"ok": True, "settings": settings}
 
 
 @app.post("/api/inspect")
@@ -114,7 +147,8 @@ async def preview(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    rows = [row_to_dict(row) for row in result.rows]
+    store = load_categories()
+    rows = [row_to_dict(row, store) for row in result.rows]
     repay = sum(row["amount"] for row in rows if row["include"])
     return JSONResponse(
         {
@@ -133,6 +167,26 @@ async def preview(
             "rows": rows,
         }
     )
+
+
+@app.post("/api/categories")
+def save_category(payload: CategoryPayload) -> dict:
+    try:
+        entry = upsert_category(
+            payload.merchant,
+            payload.what,
+            payload.include,
+            category=payload.category,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"ok": True, "entry": entry}
+
+
+@app.post("/api/categories/forget")
+def delete_category(payload: CategoryPayload) -> dict:
+    forgotten = forget_category(payload.merchant)
+    return {"ok": True, "forgotten": forgotten}
 
 
 @app.post("/api/export")

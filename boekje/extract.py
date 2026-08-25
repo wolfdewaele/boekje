@@ -37,6 +37,7 @@ class ReportRow:
     merchant: str = ""
     needs_ai: bool = False
     is_internal_transfer: bool = False
+    what_source: str = "place"
 
 
 def classify_kind(description: str) -> str:
@@ -148,6 +149,7 @@ def row_from_transaction(txn: Transaction) -> ReportRow | None:
                 amount=amount,
                 kind=kind,
                 merchant=extract_card_merchant(txn.description),
+                what_source="cash",
             )
         )
 
@@ -160,10 +162,13 @@ def row_from_transaction(txn: Transaction) -> ReportRow | None:
 
         if memo_status == "human":
             what = txn.memo
+            what_source = "memo"
         elif memo_status == "unknown":
             what = _unknown_label(merchant or txn.counterparty)
+            what_source = "unknown"
         else:
             what = merchant or txn.description
+            what_source = "place"
 
         return _apply_include(
             ReportRow(
@@ -173,6 +178,7 @@ def row_from_transaction(txn: Transaction) -> ReportRow | None:
                 amount=amount,
                 kind=kind,
                 merchant=merchant,
+                what_source=what_source,
             )
         )
 
@@ -180,12 +186,15 @@ def row_from_transaction(txn: Transaction) -> ReportRow | None:
     merchant = extract_card_merchant(txn.description)
     if memo_status == "human":
         what = txn.memo
+        what_source = "memo"
         needs_ai = False
     elif memo_status == "unknown":
         what = _unknown_label(merchant)
+        what_source = "unknown"
         needs_ai = False
     else:
         what = merchant or txn.description
+        what_source = "place"
         needs_ai = bool(merchant) and not is_clear_brand(merchant)
 
     return _apply_include(
@@ -197,6 +206,7 @@ def row_from_transaction(txn: Transaction) -> ReportRow | None:
             kind=kind,
             merchant=merchant,
             needs_ai=needs_ai,
+            what_source=what_source,
         )
     )
 

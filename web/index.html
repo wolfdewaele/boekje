@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Boekje — reimbursement report</title>
+  <title>Wolf's boekje</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -14,10 +14,37 @@
     <header class="masthead">
       <div>
         <p class="eyebrow">KBC · outgoing payments</p>
-        <h1>Boekje</h1>
+        <h1 id="app-title">Wolf's boekje</h1>
       </div>
-      <p class="lede">Drop a bank export, tick what your parents should repay, then open the spreadsheet.</p>
+      <div class="masthead-side">
+        <p class="lede">Drop a bank export, tick what your parents should repay, then open the spreadsheet.</p>
+        <button type="button" class="ghost" id="open-settings">Looks &amp; name</button>
+      </div>
     </header>
+
+    <aside id="settings" class="settings" hidden>
+      <h2>This computer</h2>
+      <p class="settings-note">Your name, colours, and remembered shops stay on this computer only. They are not sent to GitHub or the internet.</p>
+      <label class="settings-field">
+        Your first name
+        <input id="setting-name" type="text" maxlength="40" autocomplete="given-name" value="Wolf">
+      </label>
+      <p class="title-preview" id="title-preview">Wolf's boekje</p>
+      <p class="settings-label">Colours</p>
+      <div class="presets" id="presets">
+        <button type="button" data-preset="forest">Forest</button>
+        <button type="button" data-preset="ocean">Ocean</button>
+        <button type="button" data-preset="wine">Wine</button>
+        <button type="button" data-preset="night">Night</button>
+      </div>
+      <div class="color-grid">
+        <label>Buttons &amp; total <input id="color-accent" type="color" value="#215c45"></label>
+        <label>Page <input id="color-paper" type="color" value="#f3eee4"></label>
+        <label>Text <input id="color-ink" type="color" value="#1c241c"></label>
+        <label>Cards <input id="color-sheet" type="color" value="#fffcf7"></label>
+      </div>
+      <button type="button" class="primary" id="close-settings">Done</button>
+    </aside>
 
     <section class="setup" aria-label="Import">
       <label class="dropzone" id="dropzone" for="file-input">
@@ -103,7 +130,7 @@
           <button type="button" data-filter="review">Need a look</button>
           <button type="button" data-filter="no">Not ticked</button>
         </nav>
-        <p class="hint">Click a row for the raw bank line. Edit “What” if the guess is wrong.</p>
+        <p class="hint">Grey text is only the shop or person — type what it really was. Use Save place for regular expenses.</p>
       </div>
 
       <div class="table-wrap">
@@ -114,6 +141,7 @@
               <th class="col-what">What</th>
               <th class="col-amount">Amount</th>
               <th class="col-repay">Repay</th>
+              <th class="col-place">Place</th>
             </tr>
           </thead>
           <tbody id="rows"></tbody>
@@ -121,6 +149,33 @@
       </div>
     </section>
   </div>
+
+  <dialog id="place-dialog" class="place-dialog">
+    <form id="place-form">
+      <h2 id="place-dialog-title">Save this place</h2>
+      <p class="settings-note">Next time this shop or person appears, Boekje fills these in automatically. Stored on this computer only.</p>
+      <p class="place-merchant" id="place-merchant"></p>
+      <label class="settings-field">
+        Category
+        <input id="place-category" type="text" maxlength="80" placeholder="e.g. Gym, Phone, Groceries" required>
+      </label>
+      <label class="settings-field">
+        What
+        <input id="place-what" type="text" maxlength="200" placeholder="Text for the What column" required>
+      </label>
+      <label class="check place-repay">
+        <input id="place-repay" type="checkbox">
+        <span>Always tick Repay for this place</span>
+      </label>
+      <div class="dialog-actions">
+        <button type="button" class="ghost" id="place-forget" hidden>Forget</button>
+        <span class="dialog-spacer"></span>
+        <button type="button" class="ghost" id="place-cancel">Cancel</button>
+        <button type="submit" class="primary" id="place-save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="/app.js"></script>
 </body>
 </html>

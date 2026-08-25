@@ -25,12 +25,39 @@ const els = {
   openFolder: document.getElementById("open-folder"),
   download: document.getElementById("download"),
   copyTotal: document.getElementById("copy-total"),
+  appTitle: document.getElementById("app-title"),
+  openSettings: document.getElementById("open-settings"),
+  closeSettings: document.getElementById("close-settings"),
+  settings: document.getElementById("settings"),
+  settingName: document.getElementById("setting-name"),
+  titlePreview: document.getElementById("title-preview"),
+  colorAccent: document.getElementById("color-accent"),
+  colorPaper: document.getElementById("color-paper"),
+  colorInk: document.getElementById("color-ink"),
+  colorSheet: document.getElementById("color-sheet"),
+  placeDialog: document.getElementById("place-dialog"),
+  placeForm: document.getElementById("place-form"),
+  placeTitle: document.getElementById("place-dialog-title"),
+  placeMerchant: document.getElementById("place-merchant"),
+  placeCategory: document.getElementById("place-category"),
+  placeWhat: document.getElementById("place-what"),
+  placeRepay: document.getElementById("place-repay"),
+  placeForget: document.getElementById("place-forget"),
+  placeCancel: document.getElementById("place-cancel"),
 };
 
 let csvFile = null;
 let report = null;
 let filter = "all";
 let lastSaved = null;
+let settings = {
+  name: "Wolf",
+  title: "Wolf's boekje",
+  colors: { accent: "#215c45", paper: "#f3eee4", ink: "#1c241c", sheet: "#fffcf7" },
+};
+let presets = {};
+let saveTimer = null;
+let placeIndex = null;
 
 const STATUS_LABEL = {
   grocery: "Groceries",
@@ -41,7 +68,88 @@ const STATUS_LABEL = {
   direct_debit: "Direct debit",
   card: "Card",
   other: "Other",
+  custom: "Saved for this place",
 };
+
+function boekjeTitle(name) {
+  const cleaned = String(name || "Wolf")
+    .trim()
+    .replace(/['’]s$/i, "")
+    .trim() || "Wolf";
+  return `${cleaned}'s boekje`;
+}
+
+function applyTheme(next) {
+  settings = next;
+  const colors = next.colors || {};
+  const root = document.documentElement;
+  root.style.setProperty("--stamp", colors.accent || "#215c45");
+  root.style.setProperty("--paper", colors.paper || "#f3eee4");
+  root.style.setProperty("--ink", colors.ink || "#1c241c");
+  root.style.setProperty("--sheet", colors.sheet || "#fffcf7");
+  const title = next.title || boekjeTitle(next.name);
+  els.appTitle.textContent = title;
+  document.title = title;
+  if (document.activeElement !== els.settingName) {
+    els.settingName.value = next.name || "Wolf";
+  }
+  els.titlePreview.textContent = title;
+  els.colorAccent.value = colors.accent || "#215c45";
+  els.colorPaper.value = colors.paper || "#f3eee4";
+  els.colorInk.value = colors.ink || "#1c241c";
+  els.colorSheet.value = colors.sheet || "#fffcf7";
+  document.querySelectorAll("#presets button").forEach((button) => {
+    const preset = presets[button.dataset.preset];
+    button.classList.toggle(
+      "active",
+      preset &&
+        preset.accent === colors.accent &&
+        preset.paper === colors.paper &&
+        preset.ink === colors.ink &&
+        preset.sheet === colors.sheet
+    );
+  });
+}
+
+function currentSettingsPayload() {
+  return {
+    name: els.settingName.value,
+    colors: {
+      accent: els.colorAccent.value,
+      paper: els.colorPaper.value,
+      ink: els.colorInk.value,
+      sheet: els.colorSheet.value,
+    },
+  };
+}
+
+function previewLocalSettings() {
+  const payload = currentSettingsPayload();
+  applyTheme({
+    name: payload.name,
+    title: boekjeTitle(payload.name),
+    colors: payload.colors,
+  });
+}
+
+function scheduleSaveSettings() {
+  previewLocalSettings();
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    saveSettings().catch((err) => showBanner(err.message || String(err)));
+  }, 250);
+}
+
+async function saveSettings() {
+  const response = await fetch("/api/settings", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(currentSettingsPayload()),
+  });
+  if (!response.ok) throw new Error(await parseError(response));
+  const data = await response.json();
+  applyTheme(data.settings);
+}
 
 function showBanner(message, ok = false) {
   els.banner.hidden = !message;
@@ -98,20 +206,28 @@ function renderTable() {
   els.rows.innerHTML = rows
     .map((row) => {
       const idx = report.rows.indexOf(row);
-      const label = STATUS_LABEL[row.status] || row.status;
+      const label = row.saved_category || STATUS_LABEL[row.status] || row.status;
+      const placeLabel = row.remembered ? "Edit" : "Save";
       return `
         <tr data-index="${idx}" class="${row.include ? "included" : ""}">
           <td>
             <div class="date">${dateFmt.format(new Date(`${row.date}T00:00:00`))}</div>
-            <span class="chip ${row.status}">${label}</span>
+            <span class="chip ${row.status}">${escapeHtml(label)}</span>
           </td>
           <td>
-            <input class="what-input" data-index="${idx}" value="${escapeAttr(row.what)}" aria-label="What">
+            <input class="what-input${row.needs_what ? " placeholder" : ""}" data-index="${idx}" value="${escapeAttr(row.what)}" aria-label="What">
             <div class="raw">${escapeHtml(row.description)}</div>
           </td>
           <td class="amount">${euro.format(row.amount)}</td>
           <td class="repay">
             <input type="checkbox" data-index="${idx}" ${row.include ? "checked" : ""} aria-label="Include for repay">
+          </td>
+          <td class="place-cell">
+            ${
+              row.merchant
+                ? `<button type="button" class="place-btn${row.remembered ? " saved" : ""}" data-index="${idx}">${placeLabel}</button>`
+                : ""
+            }
           </td>
         </tr>`;
     })
@@ -266,6 +382,121 @@ async function downloadFile() {
   }
 }
 
+function samePlace(row, merchant) {
+  const key = (merchant || "").trim().replace(/\s+/g, " ").toUpperCase();
+  if (!key) return false;
+  const rowKey = (row.place_key || row.merchant || "").trim().replace(/\s+/g, " ").toUpperCase();
+  return rowKey === key || (key.length >= 8 && (rowKey.startsWith(key) || key.startsWith(rowKey)));
+}
+
+function applyCategoryToReport(merchant, what, include, category) {
+  report.rows.forEach((row) => {
+    if (!samePlace(row, merchant)) return;
+    if (row.what_source === "memo") return;
+    row.what = what;
+    row.include = include;
+    row.needs_what = false;
+    row.needs_review = false;
+    row.remembered = true;
+    row.what_source = "custom";
+    row.status = "custom";
+    row.needs_ai = false;
+    row.saved_category = category || what;
+  });
+}
+
+function forgetCategoryOnReport(merchant) {
+  report.rows.forEach((row) => {
+    if (!samePlace(row, merchant)) return;
+    row.remembered = false;
+    row.saved_category = "";
+    if (row.what_source !== "custom") return;
+    row.what = row.merchant || row.what;
+    row.what_source = "place";
+    row.needs_what = true;
+    row.needs_review = true;
+    row.status = row.kind || "other";
+  });
+}
+
+function openPlaceDialog(index) {
+  const row = report.rows[index];
+  if (!row || !row.merchant) return;
+  placeIndex = index;
+  els.placeTitle.textContent = row.remembered ? "Edit this place" : "Save this place";
+  els.placeMerchant.textContent = row.merchant;
+  els.placeCategory.value = row.saved_category || "";
+  els.placeWhat.value = row.needs_what ? "" : row.what;
+  els.placeRepay.checked = Boolean(row.include);
+  els.placeForget.hidden = !row.remembered;
+  if (typeof els.placeDialog.showModal === "function") {
+    els.placeDialog.showModal();
+  } else {
+    els.placeDialog.hidden = false;
+  }
+  els.placeCategory.focus();
+}
+
+function closePlaceDialog() {
+  placeIndex = null;
+  if (typeof els.placeDialog.close === "function" && els.placeDialog.open) {
+    els.placeDialog.close();
+  } else {
+    els.placeDialog.hidden = true;
+  }
+}
+
+async function savePlaceFromDialog(event) {
+  event.preventDefault();
+  if (placeIndex === null) return;
+  const row = report.rows[placeIndex];
+  const category = els.placeCategory.value.trim();
+  const what = els.placeWhat.value.trim();
+  const include = els.placeRepay.checked;
+  showBanner("");
+  try {
+    const response = await fetch("/api/categories", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        merchant: row.merchant,
+        category,
+        what,
+        include,
+      }),
+    });
+    if (!response.ok) throw new Error(await parseError(response));
+    applyCategoryToReport(row.merchant, what, include, category);
+    lastSaved = null;
+    closePlaceDialog();
+    render();
+    showBanner(`Saved “${category || what}” for ${row.merchant}.`, true);
+  } catch (err) {
+    showBanner(err.message || String(err));
+  }
+}
+
+async function forgetPlaceFromDialog() {
+  if (placeIndex === null) return;
+  const row = report.rows[placeIndex];
+  showBanner("");
+  try {
+    const response = await fetch("/api/categories/forget", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ merchant: row.merchant }),
+    });
+    if (!response.ok) throw new Error(await parseError(response));
+    forgetCategoryOnReport(row.merchant);
+    lastSaved = null;
+    closePlaceDialog();
+    render();
+    showBanner(`Forgot the saved category for ${row.merchant}.`, true);
+  } catch (err) {
+    showBanner(err.message || String(err));
+  }
+}
+
 async function copyTotal() {
   const text = euro.format(totals().repay);
   try {
@@ -311,6 +542,28 @@ els.openFile.addEventListener("click", openSpreadsheet);
 els.openFolder.addEventListener("click", showFolder);
 els.download.addEventListener("click", downloadFile);
 els.copyTotal.addEventListener("click", copyTotal);
+els.openSettings.addEventListener("click", () => {
+  els.settings.hidden = !els.settings.hidden;
+});
+els.closeSettings.addEventListener("click", () => {
+  els.settings.hidden = true;
+  saveSettings().catch((err) => showBanner(err.message || String(err)));
+});
+els.settingName.addEventListener("input", scheduleSaveSettings);
+["colorAccent", "colorPaper", "colorInk", "colorSheet"].forEach((key) => {
+  els[key].addEventListener("input", scheduleSaveSettings);
+});
+document.getElementById("presets").addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-preset]");
+  if (!button) return;
+  const preset = presets[button.dataset.preset];
+  if (!preset) return;
+  els.colorAccent.value = preset.accent;
+  els.colorPaper.value = preset.paper;
+  els.colorInk.value = preset.ink;
+  els.colorSheet.value = preset.sheet;
+  scheduleSaveSettings();
+});
 
 document.querySelectorAll(".filters button").forEach((button) => {
   button.addEventListener("click", () => {
@@ -321,15 +574,33 @@ document.querySelectorAll(".filters button").forEach((button) => {
 });
 
 els.rows.addEventListener("click", (event) => {
+  const placeBtn = event.target.closest("button.place-btn");
+  if (placeBtn) {
+    event.preventDefault();
+    openPlaceDialog(Number(placeBtn.dataset.index));
+    return;
+  }
   const row = event.target.closest("tr");
-  if (!row || event.target.closest("input")) return;
+  if (!row || event.target.closest("input, button")) return;
   row.classList.toggle("open");
+});
+
+els.placeForm.addEventListener("submit", savePlaceFromDialog);
+els.placeCancel.addEventListener("click", closePlaceDialog);
+els.placeForget.addEventListener("click", forgetPlaceFromDialog);
+els.placeDialog.addEventListener("cancel", () => {
+  placeIndex = null;
 });
 
 els.rows.addEventListener("input", (event) => {
   const index = event.target.dataset.index;
   if (index === undefined || !event.target.classList.contains("what-input")) return;
-  report.rows[Number(index)].what = event.target.value;
+  const row = report.rows[Number(index)];
+  row.what = event.target.value;
+  const typed = event.target.value.trim();
+  const place = (row.merchant || "").trim();
+  row.needs_what = typed === "" || typed.toUpperCase() === place.toUpperCase();
+  event.target.classList.toggle("placeholder", row.needs_what);
 });
 
 els.rows.addEventListener("change", (event) => {
@@ -345,5 +616,7 @@ fetch("/api/status")
   .then((response) => response.json())
   .then((info) => {
     els.useAi.checked = Boolean(info.has_api_key);
+    if (info.presets) presets = info.presets;
+    if (info.settings) applyTheme(info.settings);
   })
   .catch(() => {});

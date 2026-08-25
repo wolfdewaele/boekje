@@ -59,11 +59,13 @@ De **eerste keer** kan het een minuut duren en heb je internet nodig.
 1. In KBC: exporteer **Alle uitgaven** als **CSV** (niet PDF) voor de periode die je wilt
 2. Sleep dat bestand naar het grijze vak, of klik om het te kiezen
 3. Klik op **Build report**
-4. Vink **Repay** aan bij wat terugbetaald moet worden. Pas **What** aan als de omschrijving fout is
+4. Vink **Repay** aan bij wat terugbetaald moet worden. Grijze tekst bij **What** is alleen de winkel of persoon — tik in wat het écht was. Voor een vaste uitgave: **Save** in de kolom Place, vul categorie, What en of het altijd terugbetaald wordt.
 5. Klik op **Open spreadsheet**
 6. Stuur dat Excel-bestand (of het totaal) door
 
 Klaar? Sluit het zwarte/witte venster.
+
+Je naam, kleuren en onthouden winkels blijven **op deze computer**. Klik op **Looks & name** om “Wolf’s boekje” of een andere naam in te stellen.
 
 ### Privacy
 
@@ -120,15 +122,17 @@ The **first time** can take a minute and needs internet.
 1. In KBC, export **Alle uitgaven** as a **CSV** file (not PDF) for the dates you want
 2. Drop that file on the grey box, or click to choose it
 3. Click **Build report**
-4. Tick **Repay** on the lines that should be paid back. Fix **What** if the description is wrong
+4. Tick **Repay** on the lines that should be paid back. Grey text in **What** is only the shop or person — type what it really was. For a regular expense, click **Save** in the Place column and fill in the category, the What text, and whether it should always be repaid.
 5. Click **Open spreadsheet**
 6. Send that Excel file (or the total)
 
 When you are done, close the black/white window.
 
+Your name, colours, and remembered shops stay **on this computer**. Click **Looks & name** to set “Wolf’s boekje” or another name.
+
 ### Privacy
 
-Your bank file stays on **your** computer. Do not put it on GitHub. Do not send the CSV to people you do not trust.
+Your bank file stays on **your** computer. Remembered shops, your name, and colours also stay on this computer — they are not uploaded. Do not put the CSV on GitHub. Do not send the CSV to people you do not trust.
 
 ---
 

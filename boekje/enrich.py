@@ -110,5 +110,5 @@ def enrich_rows(rows: list[ReportRow], *, skip_ai: bool = False) -> list[ReportR
             continue
         merchant, category = mapping[row.merchant]
         what = _format_what(merchant, category) or row.what
-        enriched.append(replace(row, what=what, needs_ai=False))
+        enriched.append(replace(row, what=what, needs_ai=False, what_source="ai"))
     return enriched

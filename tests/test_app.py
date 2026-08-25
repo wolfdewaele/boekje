@@ -17,9 +17,13 @@ def test_home_page_has_open_output_actions():
     assert response.status_code == 200
     html = response.text
     assert "Open spreadsheet" in html
+    assert "Save this place" in html
+    assert "Always tick Repay" in html
+    assert 'class="col-place"' in html or ">Place</th>" in html
     assert "Download .xlsx" in html
     assert "Show in folder" in html
-    assert "To repay" in html
+    assert "Wolf's boekje" in html
+    assert "Looks &amp; name" in html or "Looks & name" in html
 
 
 def test_inspect_fills_date_range():
@@ -47,6 +51,12 @@ def test_preview_hides_internal_and_ticks_groceries():
     assert any(row["include"] and "DELHAIZE" in row["what"] for row in data["rows"])
     assert any(row["status"] == "cash" and not row["include"] for row in data["rows"])
     assert any("unknown, needs manual entry" in row["what"] for row in data["rows"])
+    leftover = next(row for row in data["rows"] if "CHARGEPOINT" in row["what"])
+    grocery = next(row for row in data["rows"] if "DELHAIZE ZEDELGEM" in row["what"])
+    memo = next(row for row in data["rows"] if row["what"] == "Onderbroeken:)")
+    assert leftover["needs_what"] is True
+    assert grocery["needs_what"] is False
+    assert memo["needs_what"] is False
 
 
 def test_export_and_open_write_xlsx(monkeypatch, tmp_path):

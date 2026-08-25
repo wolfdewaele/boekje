@@ -14,6 +14,7 @@ Thumbs.db
 !tests/fixtures/sample.csv
 export_BE*.pdf
 
-# Generated reports
+# Generated reports — remembered shops and looks live in the user folder, not here
 *.xlsx
 reports/
+data/

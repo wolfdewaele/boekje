@@ -5,8 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from datetime import date
 
+from boekje.categories import apply_categories, load_categories, lookup, place_key
 from boekje.enrich import leftover_codes, enrich_rows
 from boekje.extract import UNKNOWN_WHAT, ReportRow, prepare_rows
+from boekje.keywords import is_grocery_or_pharmacy
 from boekje.parse import Transaction, filter_transactions, load_transactions_from_bytes
 
 
@@ -35,7 +37,8 @@ def run_pipeline(raw: bytes, start: date, end: date, *, skip_ai: bool) -> Pipeli
     transactions, date_min, date_max = inspect_csv(raw)
     filtered = filter_transactions(transactions, start, end)
     dropped = sum(1 for txn in filtered if txn.description.startswith("AUTOMATISCH SPAREN"))
-    rows = enrich_rows(prepare_rows(filtered), skip_ai=skip_ai)
+    rows = apply_categories(prepare_rows(filtered))
+    rows = enrich_rows(rows, skip_ai=skip_ai)
     return PipelineResult(
         parsed=len(transactions),
         kept=len(filtered),
@@ -50,9 +53,11 @@ def run_pipeline(raw: bytes, start: date, end: date, *, skip_ai: bool) -> Pipeli
 
 
 def row_status(row: ReportRow) -> str:
+    if row.what_source == "custom":
+        return "custom"
     if row.kind == "cash":
         return "cash"
-    if UNKNOWN_WHAT in (row.what or ""):
+    if UNKNOWN_WHAT in (row.what or "") or row.what_source == "unknown":
         return "unknown"
     if row.needs_ai:
         return "leftover"
@@ -63,8 +68,20 @@ def row_status(row: ReportRow) -> str:
     return row.kind or "other"
 
 
-def row_to_dict(row: ReportRow) -> dict:
+def row_needs_what(row: ReportRow) -> bool:
+    if row.what_source in {"memo", "custom", "ai"}:
+        return False
+    if is_grocery_or_pharmacy(f"{row.merchant} {row.what} {row.description}"):
+        return False
+    return row.what_source in {"place", "unknown"} or row.kind == "cash"
+
+
+def row_to_dict(row: ReportRow, categories: dict[str, dict] | None = None) -> dict:
     status = row_status(row)
+    needs_what = row_needs_what(row)
+    store = categories if categories is not None else load_categories()
+    saved = lookup(row.merchant, store) or {}
+    remembered = bool(saved) or row.what_source == "custom"
     return {
         "date": row.date.isoformat(),
         "description": row.description,
@@ -73,9 +90,14 @@ def row_to_dict(row: ReportRow) -> dict:
         "include": row.include == "Yes",
         "kind": row.kind,
         "merchant": row.merchant,
+        "place_key": place_key(row.merchant),
         "needs_ai": row.needs_ai,
-        "needs_review": status in {"cash", "unknown", "leftover"},
+        "needs_what": needs_what,
+        "needs_review": needs_what or status in {"cash", "unknown", "leftover"},
         "status": status,
+        "what_source": row.what_source,
+        "remembered": remembered,
+        "saved_category": str(saved.get("category") or saved.get("what") or ""),
     }
 
 
@@ -94,6 +116,7 @@ def row_from_dict(payload: dict) -> ReportRow:
         kind=str(payload.get("kind") or ""),
         merchant=str(payload.get("merchant") or ""),
         needs_ai=bool(payload.get("needs_ai")),
+        what_source=str(payload.get("what_source") or "place"),
     )
 
 
