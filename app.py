@@ -18,10 +18,12 @@ ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from boekje.apikey import key_status, save_api_key
 from boekje.categories import forget_category, load_categories, upsert_category
-from boekje.enrich import MissingApiKeyError
+from boekje.enrich import DEFAULT_MODEL, MissingApiKeyError, lookup_rows, pending_lookups
 from boekje.excel import write_report
-from boekje.pipeline import apply_edits, inspect_csv, row_to_dict, run_pipeline
+from boekje import history, share
+from boekje.pipeline import apply_edits, inspect_csv, row_from_dict, row_to_dict, run_pipeline
 from boekje.settings import PRESETS, load_settings, save_settings
 
 load_dotenv(ROOT / ".env")
@@ -37,6 +39,38 @@ class ExportPayload(BaseModel):
     start: date
     end: date
     rows: list[dict] = Field(default_factory=list)
+
+
+class LookupPayload(BaseModel):
+    rows: list[dict] = Field(default_factory=list)
+    indices: list[int] | None = None
+    force: bool = False
+
+
+class PortalPayload(BaseModel):
+    url: str = ""
+    anon_key: str = ""
+    page_url: str = ""
+
+
+class SignInPayload(BaseModel):
+    email: str = ""
+    password: str = ""
+
+
+class SendPayload(BaseModel):
+    start: date
+    end: date
+    rows: list[dict] = Field(default_factory=list)
+    note: str = ""
+
+
+class WithdrawPayload(BaseModel):
+    id: str
+
+
+class ApiKeyPayload(BaseModel):
+    key: str = ""
 
 
 class SettingsPayload(BaseModel):
@@ -77,25 +111,74 @@ def _open_path(path: Path) -> None:
         subprocess.Popen(["xdg-open", str(path)], start_new_session=True)
 
 
-def _report_path(start: date, end: date) -> Path:
-    return REPORTS_DIR / f"boekje-{start.isoformat()}_{end.isoformat()}.xlsx"
+def _report_path(start: date, end: date, attempt: int = 0) -> Path:
+    suffix = f" ({attempt + 1})" if attempt else ""
+    return REPORTS_DIR / f"boekje-{start.isoformat()}_{end.isoformat()}{suffix}.xlsx"
 
 
 def _write_payload(payload: ExportPayload) -> Path:
-    path = _report_path(payload.start, payload.end)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    write_report(str(path), apply_edits(payload.rows), payload.start, payload.end)
-    return path
+    if payload.start > payload.end:
+        raise HTTPException(status_code=400, detail="The start date is after the end date.")
+    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+    rows = apply_edits(payload.rows)
+    # Finishing a report teaches Boekje your What/Repay choices for next time.
+    history.learn(rows)
+    # If last time's file is still open in Excel (locked on Windows), write a numbered copy.
+    for attempt in range(20):
+        path = _report_path(payload.start, payload.end, attempt)
+        try:
+            write_report(str(path), rows, payload.start, payload.end)
+            return path
+        except PermissionError:
+            continue
+    raise HTTPException(status_code=500, detail="Could not save the spreadsheet. Close it in Excel and try again.")
+
+
+def _rows_to_dicts(rows) -> list[dict]:
+    store = load_categories()
+    sent = share.load_sent()
+    out = []
+    for row in rows:
+        item = row_to_dict(row, store)
+        info = sent.get(share.txn_key(row)) if not row.incoming else None
+        item["sent"] = info or None
+        if info:
+            # Already asked for: never ask twice.
+            item["include"] = False
+            item["needs_review"] = False
+            item["suggested"] = False
+        out.append(item)
+    return out
+
+
+def _claude_info() -> dict:
+    return {
+        **key_status(),
+        "model": os.environ.get("ANTHROPIC_MODEL", "").strip() or DEFAULT_MODEL,
+    }
 
 
 @app.get("/api/status")
 def status() -> dict:
     settings = load_settings()
+    claude = _claude_info()
     return {
-        "has_api_key": bool(os.environ.get("ANTHROPIC_API_KEY", "").strip()),
+        "has_api_key": claude["has_key"],
+        "claude": claude,
+        "portal": share.status(),
+        "history": history.stats(),
         "settings": settings,
         "presets": PRESETS,
     }
+
+
+@app.post("/api/api-key")
+def update_api_key(payload: ApiKeyPayload) -> dict:
+    try:
+        save_api_key(payload.key)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"ok": True, "claude": _claude_info()}
 
 
 @app.get("/api/settings")
@@ -120,7 +203,9 @@ async def inspect(file: UploadFile = File(...)) -> JSONResponse:
         transactions, date_min, date_max = inspect_csv(_csv_bytes(file))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    outgoing = [txn for txn in transactions if txn.amount < 0]
+    outgoing = [
+        txn for txn in transactions if txn.amount < 0 and not txn.description.startswith("AUTOMATISCH SPAREN")
+    ]
     incoming = [txn for txn in transactions if txn.amount > 0]
     return JSONResponse(
         {
@@ -143,14 +228,23 @@ async def preview(
 ) -> JSONResponse:
     skip = skip_ai.strip().lower() in {"1", "true", "yes", "on"}
     try:
-        result = run_pipeline(_csv_bytes(file), _parse_date(start), _parse_date(end), skip_ai=skip)
-    except MissingApiKeyError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        # Building never goes online; earlier Claude answers are filled in for free.
+        result = run_pipeline(_csv_bytes(file), _parse_date(start), _parse_date(end), skip_ai=True)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    store = load_categories()
-    rows = [row_to_dict(row, store) for row in result.rows]
+    report_rows = result.rows
+    ai_error = None
+    ai_stats = None
+    if not skip and pending_lookups(report_rows):
+        try:
+            report_rows, ai_stats = lookup_rows(report_rows)
+            report_rows = history.apply_category_habits(report_rows)
+            ai_error = ai_stats["error"]
+        except MissingApiKeyError as exc:
+            ai_error = str(exc)
+
+    rows = _rows_to_dicts(report_rows)
     repay = sum(row["amount"] for row in rows if row["include"] and not row["incoming"])
     incoming_total = sum(row["amount"] for row in rows if row["incoming"])
     return JSONResponse(
@@ -169,9 +263,35 @@ async def preview(
             "leftover_codes": result.leftover_codes,
             "repay_total": round(repay, 2),
             "skipped_ai": skip,
+            "pending_lookups": pending_lookups(report_rows),
+            "ai_error": ai_error,
+            "ai_stats": ai_stats,
             "rows": rows,
         }
     )
+
+
+@app.post("/api/lookup")
+def lookup(payload: LookupPayload) -> dict:
+    """Ask Claude about the given rows (all candidates, or only `indices`)."""
+    try:
+        rows = [row_from_dict(item) for item in payload.rows]
+    except (KeyError, ValueError, TypeError) as exc:
+        raise HTTPException(status_code=400, detail=f"Bad row data: {exc}") from exc
+    picked = range(len(rows)) if payload.indices is None else [i for i in payload.indices if 0 <= i < len(rows)]
+    subset = [rows[i] for i in picked]
+    try:
+        updated, stats = lookup_rows(subset, force=payload.force)
+    except MissingApiKeyError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    updated = history.apply_category_habits(updated)
+    for index, row in zip(picked, updated):
+        rows[index] = row
+    return {
+        "rows": _rows_to_dicts(rows),
+        "stats": stats,
+        "pending_lookups": pending_lookups(rows),
+    }
 
 
 @app.post("/api/categories")
@@ -191,6 +311,7 @@ def save_category(payload: CategoryPayload) -> dict:
 @app.post("/api/categories/forget")
 def delete_category(payload: CategoryPayload) -> dict:
     forgotten = forget_category(payload.merchant)
+    forgotten = history.forget_place(payload.merchant) or forgotten
     return {"ok": True, "forgotten": forgotten}
 
 
@@ -232,6 +353,54 @@ def open_folder(payload: ExportPayload) -> dict:
     except OSError as exc:
         raise HTTPException(status_code=500, detail=f"Could not open folder: {exc}") from exc
     return {"ok": True, "folder": str(folder)}
+
+
+def _share_call(func, *args, **kwargs):
+    try:
+        return func(*args, **kwargs)
+    except share.ShareError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/portal")
+def portal_status() -> dict:
+    return share.status()
+
+
+@app.post("/api/portal")
+def portal_save(payload: PortalPayload) -> dict:
+    return _share_call(share.save_portal, payload.url, payload.anon_key, payload.page_url)
+
+
+@app.post("/api/portal/sign-in")
+def portal_sign_in(payload: SignInPayload) -> dict:
+    return _share_call(share.sign_in, payload.email, payload.password)
+
+
+@app.post("/api/portal/sign-out")
+def portal_sign_out() -> dict:
+    return share.sign_out()
+
+
+@app.post("/api/portal/send")
+def portal_send(payload: SendPayload) -> dict:
+    if payload.start > payload.end:
+        raise HTTPException(status_code=400, detail="The start date is after the end date.")
+    rows = apply_edits(payload.rows)
+    result = _share_call(share.send_request, rows, payload.start, payload.end, payload.note)
+    history.learn(rows)
+    return {"ok": True, **result}
+
+
+@app.get("/api/portal/requests")
+def portal_requests() -> dict:
+    return {"requests": _share_call(share.list_requests)}
+
+
+@app.post("/api/portal/withdraw")
+def portal_withdraw(payload: WithdrawPayload) -> dict:
+    _share_call(share.withdraw_request, payload.id)
+    return {"ok": True}
 
 
 app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")

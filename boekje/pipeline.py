@@ -6,8 +6,9 @@ from dataclasses import dataclass, replace
 from datetime import date
 
 from boekje.categories import apply_categories, load_categories, lookup, place_key
-from boekje.enrich import leftover_codes, enrich_rows
+from boekje.enrich import enrich_rows, leftover_codes, lookup_candidate, pending_lookups
 from boekje.extract import UNKNOWN_WHAT, ReportRow, prepare_rows
+from boekje.history import apply_category_habits, apply_history
 from boekje.keywords import is_grocery_or_pharmacy
 from boekje.parse import Transaction, filter_transactions, load_transactions_from_bytes
 
@@ -21,6 +22,7 @@ class PipelineResult:
     end: date
     rows: list[ReportRow]
     leftover_codes: list[str]
+    pending_lookups: int
     date_min: date | None
     date_max: date | None
 
@@ -38,7 +40,9 @@ def run_pipeline(raw: bytes, start: date, end: date, *, skip_ai: bool) -> Pipeli
     filtered = filter_transactions(transactions, start, end)
     dropped = sum(1 for txn in filtered if txn.description.startswith("AUTOMATISCH SPAREN"))
     rows = apply_categories(prepare_rows(filtered))
+    rows = apply_history(rows)
     rows = enrich_rows(rows, skip_ai=skip_ai)
+    rows = apply_category_habits(rows)
     return PipelineResult(
         parsed=len(transactions),
         kept=len(filtered),
@@ -47,6 +51,7 @@ def run_pipeline(raw: bytes, start: date, end: date, *, skip_ai: bool) -> Pipeli
         end=end,
         rows=rows,
         leftover_codes=leftover_codes(rows),
+        pending_lookups=pending_lookups(rows),
         date_min=date_min,
         date_max=date_max,
     )
@@ -59,6 +64,10 @@ def row_status(row: ReportRow) -> str:
         return "split"
     if row.what_source == "custom":
         return "custom"
+    if row.what_source == "ai":
+        return "ai"
+    if row.what_source == "history":
+        return "recurring" if row.recurring and not row.suggested else "history"
     if row.kind == "cash":
         return "cash"
     if UNKNOWN_WHAT in (row.what or "") or row.what_source == "unknown":
@@ -75,7 +84,7 @@ def row_status(row: ReportRow) -> str:
 def row_needs_what(row: ReportRow) -> bool:
     if row.incoming:
         return False
-    if row.what_source in {"memo", "custom", "ai", "split"}:
+    if row.what_source in {"memo", "custom", "ai", "split", "typed", "history"}:
         return False
     if is_grocery_or_pharmacy(f"{row.merchant} {row.what} {row.description}"):
         return False
@@ -99,12 +108,18 @@ def row_to_dict(row: ReportRow, categories: dict[str, dict] | None = None) -> di
         "place_key": place_key(row.merchant),
         "needs_ai": row.needs_ai,
         "needs_what": needs_what,
-        "needs_review": needs_what or status in {"cash", "unknown", "leftover"},
+        "needs_review": needs_what or status in {"cash", "unknown", "leftover"} or bool(row.suggested),
+        "suggested": bool(row.suggested),
+        "recurring": bool(row.recurring),
+        "category": row.category,
         "status": status,
         "what_source": row.what_source,
         "remembered": remembered,
         "saved_category": str(saved.get("category") or saved.get("what") or ""),
         "incoming": bool(row.incoming),
+        "company": row.company,
+        "confidence": row.confidence,
+        "can_lookup": lookup_candidate(row),
     }
 
 
@@ -125,6 +140,11 @@ def row_from_dict(payload: dict) -> ReportRow:
         needs_ai=bool(payload.get("needs_ai")),
         what_source=str(payload.get("what_source") or "place"),
         incoming=bool(payload.get("incoming")),
+        company=str(payload.get("company") or ""),
+        confidence=str(payload.get("confidence") or ""),
+        category=str(payload.get("category") or ""),
+        suggested=bool(payload.get("suggested")),
+        recurring=bool(payload.get("recurring")),
     )
 
 

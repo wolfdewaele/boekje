@@ -36,6 +36,14 @@ def settings_path() -> Path:
     return local_dir() / "settings.json"
 
 
+def lookups_path() -> Path:
+    return local_dir() / "lookups.json"
+
+
+def secrets_path() -> Path:
+    return local_dir() / "secrets.json"
+
+
 def _migrate_legacy(dest: Path) -> None:
     old = LEGACY_DIR / "categories.json"
     new = dest / "categories.json"

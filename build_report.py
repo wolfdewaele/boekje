@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from boekje.enrich import MissingApiKeyError
+from boekje.enrich import LookupFailed, MissingApiKeyError
 from boekje.excel import write_report
 from boekje.pipeline import run_pipeline
 
@@ -37,19 +37,22 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--skip-ai",
         action="store_true",
-        help="Leave leftover merchant codes as-is instead of calling Claude",
+        help="Do not ask Claude who was paid (earlier answers are still reused)",
     )
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
-    load_dotenv()
+    load_dotenv(ROOT / ".env")
     args = build_parser().parse_args(argv)
 
     try:
         result = run_pipeline(Path(args.input).read_bytes(), args.start, args.end, skip_ai=args.skip_ai)
-    except MissingApiKeyError as exc:
+    except (MissingApiKeyError, LookupFailed) as exc:
         print(exc, file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"Could not read the CSV: {exc}", file=sys.stderr)
         return 2
 
     write_report(args.output, result.rows, args.start, args.end)
