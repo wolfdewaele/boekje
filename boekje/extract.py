@@ -39,6 +39,11 @@ class ReportRow:
     is_internal_transfer: bool = False
     what_source: str = "place"
     incoming: bool = False
+    company: str = ""
+    confidence: str = ""
+    category: str = ""
+    suggested: bool = False
+    recurring: bool = False
 
 
 def classify_kind(description: str) -> str:

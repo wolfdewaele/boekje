@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import math
+import re
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
@@ -56,6 +57,9 @@ def _parse_amount(value) -> float:
     if "," in text and "." in text:
         # 1.234,56 European thousands
         text = text.replace(".", "").replace(",", ".")
+    elif re.fullmatch(r"[-+]?\d{1,3}(?:\.\d{3})+", text):
+        # 1.234 (thousands dot, no decimals)
+        text = text.replace(".", "")
     else:
         text = text.replace(",", ".")
     return float(text)

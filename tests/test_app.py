@@ -184,3 +184,67 @@ def test_row_roundtrip_preserves_include_and_what():
     )
     assert incoming_payload["incoming"] is True
     assert row_from_dict(incoming_payload).incoming is True
+
+
+def _preview():
+    with FIXTURE.open("rb") as handle:
+        response = client.post(
+            "/api/preview",
+            files={"file": ("sample.csv", handle, "text/csv")},
+            data={"start": "2026-04-01", "end": "2026-05-31", "skip_ai": "true"},
+        )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_preview_reports_lookups_and_suggestion_fields():
+    data = _preview()
+    assert data["pending_lookups"] > 0
+    row = data["rows"][0]
+    for key in ("company", "confidence", "can_lookup", "suggested", "recurring", "category", "sent"):
+        assert key in row
+
+
+def test_lookup_without_key_is_a_clear_400(monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    data = _preview()
+    response = client.post("/api/lookup", json={"rows": data["rows"]})
+    assert response.status_code == 400
+    assert "API key" in response.json()["detail"]
+
+
+def test_api_key_is_saved_locally_and_never_returned(monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    assert client.post("/api/api-key", json={"key": "nope"}).status_code == 400
+    response = client.post("/api/api-key", json={"key": "sk-ant-test-1234567890"})
+    assert response.status_code == 200
+    claude = response.json()["claude"]
+    assert claude["has_key"] and claude["source"] == "app"
+    assert "sk-ant-test" not in response.text
+    status = client.get("/api/status").json()
+    assert status["has_api_key"]
+    client.post("/api/api-key", json={"key": ""})
+    assert not client.get("/api/status").json()["has_api_key"]
+
+
+def test_export_learns_choices_for_next_time(tmp_path):
+    data = _preview()
+    rows = data["rows"]
+    gym = next(row for row in rows if row["merchant"] == "BASIC-FIT BELGIUM BVBA")
+    gym["what"] = "Gym membership"
+    gym["what_source"] = "typed"
+    gym["include"] = True
+    response = client.post("/api/export", json={"start": data["start"], "end": data["end"], "rows": rows})
+    assert response.status_code == 200
+    again = _preview()
+    gym2 = next(row for row in again["rows"] if row["merchant"] == "BASIC-FIT BELGIUM BVBA")
+    assert gym2["what"] == "Gym membership"
+    assert gym2["include"] is True
+    assert gym2["status"] in {"history", "recurring"}
+
+
+def test_send_to_parents_needs_setup():
+    data = _preview()
+    response = client.post("/api/portal/send", json={"start": data["start"], "end": data["end"], "rows": data["rows"]})
+    assert response.status_code == 400
+    assert "Settings" in response.json()["detail"]

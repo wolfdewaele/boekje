@@ -57,15 +57,15 @@ De **eerste keer** kan het een minuut duren en heb je internet nodig.
 ### 4. Gebruiken
 
 1. In KBC: exporteer **Alle uitgaven** als **CSV** (niet PDF) voor de periode die je wilt
-2. Sleep dat bestand naar het grijze vak, of klik om het te kiezen
-3. Klik op **Build report**
-4. Vink **Repay** aan bij wat terugbetaald moet worden. Grijze tekst bij **What** is alleen de winkel of persoon — tik in wat het écht was. Alleen een deel terugbetaald? Klik op **Split**, geef beide delen een naam en kies de bedragen. Voor een vaste uitgave: **Save** in de kolom Place, vul categorie, What en of het altijd terugbetaald wordt. Geld dat **binnenkomt** staat er ook bij (met een +), zodat je kunt zien waar uitgaven vandaan komen. Dat geld zit niet in het Excel-bestand.
-5. Klik op **Open spreadsheet**
-6. Stuur dat Excel-bestand (of het totaal) door
+2. Sleep dat bestand naar het vak, of klik om het te kiezen, en klik op **Build report**
+3. Boekje vult zelf in wat het al kent: winkels van vorige keer, vaste maandelijkse betalingen (gym, gsm, verzekering) en je opgeslagen regels. Met een Claude-sleutel zoekt Claude ook op **welk bedrijf** je betaalde en **wat je waarschijnlijk kocht**
+4. Kijk de rijen bij **To check** na. Klopt alles? Klik **Accept all suggestions**. Pas alleen aan wat fout is (Enter springt naar de volgende rij). Alleen een deel terugbetaald? Klik op **⑂** (split)
+5. Klik op **Send to parents** (zie [PARENTS.md](PARENTS.md)) of **Open spreadsheet**
+6. Boekje onthoudt je keuzes: volgende maand is het nog minder werk
 
 Klaar? Sluit het zwarte/witte venster.
 
-Je naam, kleuren en onthouden winkels blijven **op deze computer**. Klik op **Looks & name** om “Wolf’s boekje” of een andere naam in te stellen.
+Je naam, kleuren, Claude-sleutel en onthouden winkels blijven **op deze computer**. Alles staat onder **Settings**.
 
 ### Privacy
 
@@ -120,19 +120,30 @@ The **first time** can take a minute and needs internet.
 ### 4. Use it
 
 1. In KBC, export **Alle uitgaven** as a **CSV** file (not PDF) for the dates you want
-2. Drop that file on the grey box, or click to choose it
-3. Click **Build report**
-4. Tick **Repay** on the lines that should be paid back. Grey text in **What** is only the shop or person — type what it really was. If only part should be repaid, click **Split**, name both parts, and choose the amounts. For a regular expense, click **Save** in the Place column and fill in the category, the What text, and whether it should always be repaid. **Money in** is listed too (with a +) so you can see what paid for the expenses. It is not added to the spreadsheet.
-5. Click **Open spreadsheet**
-6. Send that Excel file (or the total)
+2. Drop that file on the box, or click to choose it, and click **Build report**
+3. Boekje fills in what it already knows: shops from last time, monthly bills (gym, phone, insurance) and your saved rules. With a Claude key, Claude also looks up **which company** you paid and **what you most likely bought**
+4. Check the rows under **To check**. All fine? Click **Accept all suggestions**. Only fix what is wrong (Enter jumps to the next row). Only part should be repaid? Click **⑂** (split)
+5. Click **Send to parents** (see [PARENTS.md](PARENTS.md)) or **Open spreadsheet**
+6. Boekje remembers your choices, so next month is even less work
 
 When you are done, close the black/white window.
 
-Your name, colours, and remembered shops stay **on this computer**. Click **Looks & name** to set “Wolf’s boekje” or another name.
+Your name, colours, Claude key and remembered shops stay **on this computer**. Everything is under **Settings**.
+
+### Claude lookup (optional)
+
+1. Make a key at [console.anthropic.com](https://console.anthropic.com/settings/keys) (you need a little prepaid credit)
+2. In Boekje: **Settings → Claude**, paste the key, **Save key**
+3. Tick **Ask Claude about unknown payments** before building, or click **Ask Claude** after building
+
+Only the shop name, date, amount and bank text are sent, without card or account numbers.
+Each shop is looked up once and remembered, so it costs a few cents per month.
+It uses Claude Opus 5.5 and searches the web for shops it does not know.
+Advanced: set `ANTHROPIC_MODEL` or `BOEKJE_WEB_SEARCH=0` in a `.env` file (see `.env.example`).
 
 ### Privacy
 
-Your bank file stays on **your** computer. Remembered shops, your name, and colours also stay on this computer — they are not uploaded. Do not put the CSV on GitHub. Do not send the CSV to people you do not trust.
+Your bank file stays on **your** computer. Remembered shops, your name, and colours also stay on this computer. Only when you use them: Claude gets the shop text, date and amount of unknown payments, and the parent page gets the lines you send. Do not put the CSV on GitHub. Do not send the CSV to people you do not trust.
 
 ---
 

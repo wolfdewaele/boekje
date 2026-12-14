@@ -8,8 +8,13 @@ import xlsxwriter
 
 from boekje.extract import ReportRow
 
-REPAY_HEADERS = ("Date", "What", "Amount")
-HEADERS = ("Date", "Raw description", "What", "Amount", "Include for repay")
+REPAY_HEADERS = ("Date", "What", "Shop", "Amount")
+HEADERS = ("Date", "Raw description", "What", "Shop", "Amount", "Include for repay")
+
+
+def shop_label(row: ReportRow) -> str:
+    """Readable shop/person name: Claude's company name, else the bank's raw name."""
+    return (row.company or row.merchant or "").strip()
 
 
 def write_report(
@@ -35,23 +40,32 @@ def write_report(
     repay_sheet.freeze_panes(1, 0)
     repay_sheet.set_column(0, 0, 12)
     repay_sheet.set_column(1, 1, 42)
-    repay_sheet.set_column(2, 2, 12)
+    repay_sheet.set_column(2, 2, 28)
+    repay_sheet.set_column(3, 3, 12)
     for col, header in enumerate(REPAY_HEADERS):
         repay_sheet.write(0, col, header, header_fmt)
     for index, row in enumerate(repay_rows, start=1):
         repay_sheet.write_datetime(index, 0, row.date, date_fmt)
         repay_sheet.write_string(index, 1, row.what)
-        repay_sheet.write_number(index, 2, row.amount, euro_fmt)
+        repay_sheet.write_string(index, 2, shop_label(row))
+        repay_sheet.write_number(index, 3, row.amount, euro_fmt)
     if repay_rows:
-        repay_sheet.autofilter(0, 0, len(repay_rows), 2)
+        repay_sheet.autofilter(0, 0, len(repay_rows), 3)
+    total_row = len(repay_rows) + 1
+    repay_sheet.write(total_row, 2, "Total", label_fmt)
+    if repay_rows:
+        repay_sheet.write_formula(total_row, 3, f"=SUM(D2:D{total_row})", total_fmt, repay_total)
+    else:
+        repay_sheet.write_number(total_row, 3, 0, total_fmt)
 
     sheet = workbook.add_worksheet("Transactions")
     sheet.freeze_panes(1, 0)
     sheet.set_column(0, 0, 12)
     sheet.set_column(1, 1, 70)
     sheet.set_column(2, 2, 42)
-    sheet.set_column(3, 3, 12)
-    sheet.set_column(4, 4, 18)
+    sheet.set_column(3, 3, 28)
+    sheet.set_column(4, 4, 12)
+    sheet.set_column(5, 5, 18)
 
     for col, header in enumerate(HEADERS):
         sheet.write(0, col, header, header_fmt)
@@ -59,9 +73,9 @@ def write_report(
     last_data_row = max(len(rows), 1)
     sheet.data_validation(
         1,
-        4,
+        5,
         last_data_row,
-        4,
+        5,
         {"validate": "list", "source": ["Yes", "No"], "error_type": "stop"},
     )
 
@@ -69,11 +83,12 @@ def write_report(
         sheet.write_datetime(index, 0, row.date, date_fmt)
         sheet.write_string(index, 1, row.description, wrap_fmt)
         sheet.write_string(index, 2, row.what)
-        sheet.write_number(index, 3, row.amount, euro_fmt)
-        sheet.write_string(index, 4, row.include)
+        sheet.write_string(index, 3, shop_label(row))
+        sheet.write_number(index, 4, row.amount, euro_fmt)
+        sheet.write_string(index, 5, row.include)
 
     if rows:
-        sheet.autofilter(0, 0, len(rows), 4)
+        sheet.autofilter(0, 0, len(rows), 5)
 
     summary = workbook.add_worksheet("Repay summary")
     summary.set_column(0, 0, 22)

@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Wolf's boekje</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -13,44 +14,23 @@
   <div class="page">
     <header class="masthead">
       <div>
-        <p class="eyebrow">KBC · payments</p>
+        <p class="eyebrow">KBC · payments to repay</p>
         <h1 id="app-title">Wolf's boekje</h1>
       </div>
       <div class="masthead-side">
-        <p class="lede">Drop a bank export, tick what your parents should repay, then open the spreadsheet. Money in is shown so you can see what paid for the expenses.</p>
-        <button type="button" class="ghost" id="open-settings">Looks &amp; name</button>
+        <p class="lede">Drop your bank export. Boekje fills in what it already knows, Claude suggests the rest, you check and send.</p>
+        <button type="button" class="ghost" id="open-settings" aria-haspopup="dialog">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" stroke="currentColor" stroke-width="1.8"/></svg>
+          Settings
+        </button>
       </div>
     </header>
-
-    <aside id="settings" class="settings" hidden>
-      <h2>This computer</h2>
-      <p class="settings-note">Your name, colours, and remembered shops stay on this computer only. They are not sent to GitHub or the internet.</p>
-      <label class="settings-field">
-        Your first name
-        <input id="setting-name" type="text" maxlength="40" autocomplete="given-name" value="Wolf">
-      </label>
-      <p class="title-preview" id="title-preview">Wolf's boekje</p>
-      <p class="settings-label">Colours</p>
-      <div class="presets" id="presets">
-        <button type="button" data-preset="forest">Forest</button>
-        <button type="button" data-preset="ocean">Ocean</button>
-        <button type="button" data-preset="wine">Wine</button>
-        <button type="button" data-preset="night">Night</button>
-      </div>
-      <div class="color-grid">
-        <label>Buttons &amp; total <input id="color-accent" type="color" value="#215c45"></label>
-        <label>Page <input id="color-paper" type="color" value="#f3eee4"></label>
-        <label>Text <input id="color-ink" type="color" value="#1c241c"></label>
-        <label>Cards <input id="color-sheet" type="color" value="#fffcf7"></label>
-      </div>
-      <button type="button" class="primary" id="close-settings">Done</button>
-    </aside>
 
     <section class="setup" aria-label="Import">
       <label class="dropzone" id="dropzone" for="file-input">
         <input id="file-input" type="file" accept=".csv,text/csv" hidden>
         <span class="drop-icon" aria-hidden="true">
-          <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+          <svg width="32" height="32" viewBox="0 0 36 36" fill="none">
             <rect x="8" y="4" width="20" height="28" rx="2" stroke="currentColor" stroke-width="1.8"/>
             <path d="M13 12h10M13 17h10M13 22h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
           </svg>
@@ -70,21 +50,22 @@
           To
           <input id="end" type="date" required>
         </label>
-        <label class="check">
+        <label class="check" id="auto-ai-wrap">
           <input id="use-ai" type="checkbox">
-          <span>Ask Claude to name leftover merchant codes</span>
+          <span>Ask Claude about unknown payments</span>
         </label>
         <button id="build" type="button" class="primary" disabled>Build report</button>
       </div>
     </section>
 
-    <p id="banner" class="banner" hidden></p>
+    <p id="banner" class="banner" role="status" hidden></p>
 
     <section id="empty" class="empty">
       <ol>
-        <li><strong>Export</strong> your KBC transactions for the month you need.</li>
-        <li><strong>Build</strong> the report — groceries are pre-ticked, the rest is a judgment call.</li>
-        <li><strong>Open</strong> the spreadsheet, skim “What”, then send it on.</li>
+        <li><strong>Export</strong> “Alle uitgaven” from KBC as CSV, for the month you need.</li>
+        <li><strong>Build</strong> the report. Shops you handled before and monthly bills are filled in for you.</li>
+        <li><strong>Check</strong> the suggestions, accept them all, fix what is wrong.</li>
+        <li><strong>Send</strong> it to your parents, or open the spreadsheet.</li>
       </ol>
     </section>
 
@@ -93,75 +74,181 @@
         <article class="stat total">
           <p>To repay</p>
           <strong id="stat-total">€0,00</strong>
+          <small id="stat-selected-line"><span id="stat-selected">0</span> ticked <span id="stat-count">of 0</span></small>
         </article>
-        <article class="stat">
-          <p>Ticked</p>
-          <strong id="stat-selected">0</strong>
-          <small id="stat-count">of 0</small>
-        </article>
-        <article class="stat">
-          <p>Need a look</p>
+        <article class="stat review">
+          <p>To check</p>
           <strong id="stat-review">0</strong>
+          <small>suggestions &amp; unknowns</small>
+        </article>
+        <article class="stat">
+          <p>Filled in for you</p>
+          <strong id="stat-auto">0</strong>
+          <small>from history &amp; Claude</small>
         </article>
         <article class="stat">
           <p>Money in</p>
           <strong id="stat-incoming">€0,00</strong>
+          <small>not in the spreadsheet</small>
         </article>
       </div>
 
-      <div class="output-bar" id="output-bar">
-        <div>
-          <p class="output-kicker">Your spreadsheet</p>
-          <p class="output-name" id="output-name">Not saved yet</p>
-          <p class="output-path" id="output-path">Open it in Excel or LibreOffice, or download a copy.</p>
+      <div class="review-bar" id="review-bar" hidden>
+        <div class="review-text">
+          <strong id="review-title">Check the suggestions</strong>
+          <span id="review-sub">Grey italic text is still only the shop name.</span>
         </div>
-        <div class="output-actions">
-          <button id="open-file" type="button" class="primary">Open spreadsheet</button>
-          <button id="download" type="button" class="ghost">Download .xlsx</button>
-          <button id="open-folder" type="button" class="ghost">Show in folder</button>
-          <button id="copy-total" type="button" class="ghost">Copy total</button>
+        <div class="review-actions">
+          <button type="button" class="ghost" id="lookup-all" hidden>
+            <span class="spark" aria-hidden="true">✦</span> <span id="lookup-all-label">Ask Claude</span>
+          </button>
+          <button type="button" class="primary" id="accept-all">Accept all suggestions</button>
         </div>
       </div>
 
       <div class="table-head">
+        <nav class="filters" aria-label="Filter rows">
+          <button type="button" data-filter="all" class="active">All</button>
+          <button type="button" data-filter="review">To check <span class="count" id="count-review"></span></button>
+          <button type="button" data-filter="yes">To repay</button>
+          <button type="button" data-filter="no">Not ticked</button>
+          <button type="button" data-filter="incoming">Money in</button>
+        </nav>
         <div class="table-tools">
-          <nav class="filters" aria-label="Filter rows">
-            <button type="button" data-filter="all" class="active">All</button>
-            <button type="button" data-filter="yes">To repay</button>
-            <button type="button" data-filter="review">Need a look</button>
-            <button type="button" data-filter="incoming">Money in</button>
-            <button type="button" data-filter="no">Not ticked</button>
-          </nav>
+          <input type="search" id="search" placeholder="Search…" aria-label="Search rows">
           <button type="button" id="sort-repay" class="sort-btn active" hidden aria-pressed="true">Highest first</button>
         </div>
-        <p class="hint">Grey text is only the shop or person — type what it really was. Click <strong>Split</strong> if only part of an expense should be repaid. Rows with a + amount are money in.</p>
       </div>
 
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
+              <th class="col-repay">Repay</th>
               <th class="col-date">Date</th>
               <th class="col-what">What</th>
               <th class="col-amount" id="amount-head">Amount</th>
-              <th class="col-repay">Repay</th>
               <th class="col-place">Place</th>
             </tr>
           </thead>
           <tbody id="rows"></tbody>
         </table>
       </div>
+
+      <section class="sent" id="sent-section" hidden>
+        <div class="sent-head">
+          <h2>Sent to your parents</h2>
+          <button type="button" class="ghost small" id="refresh-sent">Refresh</button>
+        </div>
+        <div id="sent-list"></div>
+      </section>
     </section>
   </div>
+
+  <div class="action-bar" id="action-bar" hidden>
+    <div class="action-inner">
+      <div class="action-total">
+        <span class="kicker">To repay</span>
+        <strong id="bar-total">€0,00</strong>
+        <span class="output-path" id="output-path"></span>
+      </div>
+      <div class="output-actions">
+        <button id="copy-total" type="button" class="ghost">Copy total</button>
+        <button id="open-folder" type="button" class="ghost">Show in folder</button>
+        <button id="download" type="button" class="ghost">Download .xlsx</button>
+        <button id="open-file" type="button" class="ghost">Open spreadsheet</button>
+        <button id="send-parents" type="button" class="primary">Send to parents</button>
+      </div>
+    </div>
+  </div>
+
+  <dialog id="settings" class="place-dialog settings-dialog" aria-labelledby="settings-title">
+    <form id="settings-form" method="dialog">
+      <div class="dialog-head">
+        <h2 id="settings-title">Settings</h2>
+        <button type="button" class="icon-btn" id="close-settings" aria-label="Close">✕</button>
+      </div>
+      <p class="settings-note">Everything here stays on this computer.</p>
+
+      <section class="settings-section">
+        <h3>Looks &amp; name</h3>
+        <label class="settings-field">
+          Your first name
+          <input id="setting-name" type="text" maxlength="40" autocomplete="given-name" value="Wolf">
+        </label>
+        <p class="title-preview" id="title-preview">Wolf's boekje</p>
+        <div class="presets" id="presets">
+          <button type="button" data-preset="forest">Forest</button>
+          <button type="button" data-preset="ocean">Ocean</button>
+          <button type="button" data-preset="wine">Wine</button>
+          <button type="button" data-preset="night">Night</button>
+        </div>
+        <div class="color-grid">
+          <label>Buttons &amp; total <input id="color-accent" type="color" value="#215c45"></label>
+          <label>Page <input id="color-paper" type="color" value="#f3eee4"></label>
+          <label>Text <input id="color-ink" type="color" value="#1c241c"></label>
+          <label>Cards <input id="color-sheet" type="color" value="#fffcf7"></label>
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h3>Claude</h3>
+        <p class="settings-note">Claude looks up who you paid and guesses what you bought. Only the shop name, date, amount and bank text are sent, without card or account numbers. Each shop is looked up once and remembered. Get a key at <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>.</p>
+        <p class="key-status" id="key-status">No key yet.</p>
+        <div class="inline-field">
+          <input id="api-key" type="password" placeholder="sk-ant-…" autocomplete="off" aria-label="Claude API key">
+          <button type="button" class="ghost" id="save-key">Save key</button>
+          <button type="button" class="ghost" id="remove-key" hidden>Remove</button>
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h3>Parents</h3>
+        <p class="settings-note">Send the ticked list to a page where your parents log in, see the total and mark it paid. Only date, What, shop and amount are sent. Set-up steps are in <strong>PARENTS.md</strong>.</p>
+        <label class="settings-field wide">
+          Supabase project URL
+          <input id="portal-url" type="url" placeholder="https://xxxx.supabase.co">
+        </label>
+        <label class="settings-field wide">
+          Supabase anon public key
+          <input id="portal-key" type="text" placeholder="eyJ…" autocomplete="off">
+        </label>
+        <label class="settings-field wide">
+          Parent page address (optional)
+          <input id="portal-page" type="url" placeholder="https://you.github.io/boekje/">
+        </label>
+        <button type="button" class="ghost" id="save-portal">Save connection</button>
+        <div class="signin" id="portal-signin">
+          <p class="key-status" id="portal-status">Not connected.</p>
+          <div class="inline-field" id="portal-login-fields">
+            <input id="portal-email" type="email" placeholder="Your email" autocomplete="username">
+            <input id="portal-password" type="password" placeholder="Password" autocomplete="current-password">
+            <button type="button" class="ghost" id="portal-login">Sign in</button>
+          </div>
+          <button type="button" class="ghost small" id="portal-logout" hidden>Sign out</button>
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h3>Memory</h3>
+        <p class="settings-note" id="history-status">Boekje learns from every spreadsheet you open or send.</p>
+      </section>
+
+      <div class="dialog-actions">
+        <span class="dialog-spacer"></span>
+        <button type="submit" class="primary" id="done-settings">Done</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="place-dialog" class="place-dialog">
     <form id="place-form">
       <h2 id="place-dialog-title">Save this place</h2>
-      <p class="settings-note">Next time this shop or person appears, Boekje fills these in automatically. Stored on this computer only.</p>
+      <p class="settings-note">A rule that always wins: next time this shop or person appears, Boekje fills these in without asking. Stored on this computer only.</p>
       <p class="place-merchant" id="place-merchant"></p>
       <label class="settings-field">
         Category
-        <input id="place-category" type="text" maxlength="80" placeholder="e.g. Gym, Phone, Groceries" required>
+        <input id="place-category" type="text" maxlength="80" placeholder="e.g. Gym, Phone, Groceries">
       </label>
       <label class="settings-field">
         What
@@ -222,6 +309,23 @@
         <span class="dialog-spacer"></span>
         <button type="button" class="ghost" id="split-cancel">Cancel</button>
         <button type="submit" class="primary" id="split-save">Split</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="send-dialog" class="place-dialog">
+    <form id="send-form">
+      <h2>Send to your parents</h2>
+      <p class="send-summary" id="send-summary"></p>
+      <p class="settings-note" id="send-warning" hidden></p>
+      <label class="settings-field wide">
+        Message (optional)
+        <textarea id="send-note" rows="3" maxlength="500" placeholder="e.g. Groceries and books for December"></textarea>
+      </label>
+      <div class="dialog-actions">
+        <span class="dialog-spacer"></span>
+        <button type="button" class="ghost" id="send-cancel">Cancel</button>
+        <button type="submit" class="primary" id="send-confirm">Send</button>
       </div>
     </form>
   </dialog>

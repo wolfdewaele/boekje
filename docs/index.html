@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Boekje · terugbetalen</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='8' y='6' width='44' height='52' rx='6' fill='%23215c45'/%3E%3Cpath d='M20 22h22M20 32h22M20 42h14' stroke='%23fffcf7' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="page">
+    <header class="top">
+      <div>
+        <p class="eyebrow" data-t="eyebrow">Boekje · terugbetalen</p>
+        <h1 id="title">Boekje</h1>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="ghost small" id="lang">EN</button>
+        <button type="button" class="ghost small" id="sign-out" hidden data-t="signOut">Afmelden</button>
+      </div>
+    </header>
+
+    <p id="banner" class="banner" hidden></p>
+
+    <section id="setup-missing" class="card" hidden>
+      <h2 data-t="setupTitle">Nog niet ingesteld</h2>
+      <p data-t="setupBody">Vul eerst docs/config.js in (zie PARENTS.md).</p>
+    </section>
+
+    <form id="login" class="card login" hidden>
+      <h2 data-t="loginTitle">Aanmelden</h2>
+      <label><span data-t="email">E-mail</span>
+        <input id="email" type="email" autocomplete="username" required>
+      </label>
+      <label><span data-t="password">Wachtwoord</span>
+        <input id="password" type="password" autocomplete="current-password" required>
+      </label>
+      <button type="submit" class="primary" data-t="signIn">Aanmelden</button>
+      <button type="button" class="link" id="forgot" data-t="forgot">Wachtwoord vergeten?</button>
+    </form>
+
+    <form id="new-password" class="card login" hidden>
+      <h2 data-t="newPasswordTitle">Kies een nieuw wachtwoord</h2>
+      <label><span data-t="password">Wachtwoord</span>
+        <input id="new-password-input" type="password" autocomplete="new-password" minlength="8" required>
+      </label>
+      <button type="submit" class="primary" data-t="save">Opslaan</button>
+    </form>
+
+    <section id="app" hidden>
+      <nav class="child-tabs" id="child-tabs" hidden></nav>
+      <div class="summary card">
+        <div>
+          <p class="label" data-t="openTotal">Nog te betalen</p>
+          <p class="big" id="open-total">€ 0,00</p>
+          <p class="muted" id="open-count"></p>
+        </div>
+        <div class="pay" id="pay" hidden>
+          <p class="label" data-t="payTo">Overschrijven naar</p>
+          <p><strong id="pay-name"></strong></p>
+          <p class="iban"><code id="pay-iban"></code> <button type="button" class="ghost small" id="copy-iban" data-t="copy">Kopiëren</button></p>
+        </div>
+      </div>
+
+      <h2 class="section-title" data-t="openTitle">Open vragen</h2>
+      <div id="open-list"></div>
+      <p class="empty" id="open-empty" hidden data-t="nothingOpen">Alles is betaald. 🎉</p>
+
+      <details class="paid-section">
+        <summary data-t="paidTitle">Al betaald</summary>
+        <div id="paid-list"></div>
+      </details>
+    </section>
+  </main>
+
+  <dialog id="status-dialog">
+    <form method="dialog" id="status-form">
+      <h2 id="status-title"></h2>
+      <label><span data-t="noteLabel">Bericht (mag leeg blijven)</span>
+        <textarea id="status-note" rows="3" maxlength="500"></textarea>
+      </label>
+      <div class="dialog-actions">
+        <button type="button" class="ghost" id="status-cancel" data-t="cancel">Annuleren</button>
+        <button type="submit" class="primary" id="status-confirm" data-t="confirm">Bevestigen</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="parents.js"></script>
+</body>
+</html>
