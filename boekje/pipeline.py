@@ -10,7 +10,7 @@ from boekje.enrich import enrich_rows, leftover_codes, lookup_candidate, pending
 from boekje.extract import UNKNOWN_WHAT, ReportRow, prepare_rows
 from boekje.history import apply_category_habits, apply_history
 from boekje.keywords import is_grocery_or_pharmacy
-from boekje.parse import Transaction, filter_transactions, load_transactions_from_bytes
+from boekje.parse import Transaction, filter_transactions, is_savings, load_transactions_from_bytes
 
 
 @dataclass
@@ -38,7 +38,7 @@ def inspect_csv(raw: bytes) -> tuple[list[Transaction], date | None, date | None
 def run_pipeline(raw: bytes, start: date, end: date, *, skip_ai: bool) -> PipelineResult:
     transactions, date_min, date_max = inspect_csv(raw)
     filtered = filter_transactions(transactions, start, end)
-    dropped = sum(1 for txn in filtered if txn.description.startswith("AUTOMATISCH SPAREN"))
+    dropped = sum(1 for txn in filtered if is_savings(txn.description))
     rows = apply_categories(prepare_rows(filtered))
     rows = apply_history(rows)
     rows = enrich_rows(rows, skip_ai=skip_ai)

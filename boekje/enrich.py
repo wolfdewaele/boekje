@@ -98,7 +98,7 @@ RECORD_TOOL = {
     },
 }
 
-CARD_TAIL_RE = re.compile(r"\s+MET\s+KBC-?DEBETKAART.*$", re.IGNORECASE)
+CARD_TAIL_RE = re.compile(r"\s+(?:MET\s+KBC-?DEBETKAART|WITH\s+KBC\s+DEBIT\s+CARD).*$", re.IGNORECASE)
 CARD_NUMBER_RE = re.compile(r"\b\d{4}\s?\d{2}X{2}\s?X{4}\s?\d{4}\b", re.IGNORECASE)
 IBAN_RE = re.compile(r"\b[A-Z]{2}\d{2}(?:\s?[0-9A-Z]{4}){2,7}(?:\s?[0-9A-Z]{1,3})?\b")
 

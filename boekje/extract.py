@@ -12,9 +12,11 @@ from boekje.parse import Transaction
 CASH_WHAT = "cash withdrawal, unknown further use"
 UNKNOWN_WHAT = "unknown, needs manual entry"
 
-CARD_MERCHANT_RE = re.compile(r"UUR\s+(.+?)\s+MET", re.IGNORECASE)
+# Dutch ("... OM 12.32 UUR SHOP MET KBC-DEBETKAART") and English ("... AT 12.32 TIME SHOP WITH KBC DEBIT CARD").
+CARD_MERCHANT_RE = re.compile(r"(?:\bUUR|\d\s+TIME)\s+(.+?)\s+(?:MET|WITH)\b", re.IGNORECASE)
 SCHULDEISER_RE = re.compile(
-    r"SCHULDEISER\s*:\s*(.+?)(?:\s+REF\.?\s*SCHULDEISER|\s+MANDAATREFERTE|\s+MEDEDELING|$)",
+    r"(?:SCHULDEISER|CREDITOR)\s*:\s*(.+?)"
+    r"(?:\s+REF\.?\s*SCHULDEISER|\s+CREDITOR\s+REF|\s+MANDAATREFERTE|\s+MANDATE\s+REF|\s+MEDEDELING|\s+REFERENCE|$)",
     re.IGNORECASE,
 )
 UNKNOWN_MEMO_RE = re.compile(
@@ -46,22 +48,32 @@ class ReportRow:
     recurring: bool = False
 
 
+# KBC's transaction types, in Dutch and in the English export.
+KIND_PREFIXES = (
+    ("internal", ("AUTOMATISCH SPAREN", "AUTOMATIC SAVINGS")),
+    ("cash", ("GELDOPNEMING", "CASH WITHDRAWAL")),
+    ("card", ("BETALING VIA", "PAYMENT VIA")),
+    ("direct_debit", ("EUROPESE DOMICILIERING", "EUROPEAN DIRECT DEBIT")),
+    (
+        "transfer",
+        (
+            "INSTANTOVERSCHRIJVING",
+            "OVERSCHRIJVING",
+            "DOORLOPENDE BETALINGSOPDRACHT",
+            "SENDING MONEY",
+            "INSTANT CREDIT TRANSFER",
+            "CREDIT TRANSFER",
+            "STANDING ORDER",
+        ),
+    ),
+)
+
+
 def classify_kind(description: str) -> str:
-    text = description.strip()
-    if text.startswith("AUTOMATISCH SPAREN"):
-        return "internal"
-    if text.startswith("GELDOPNEMING"):
-        return "cash"
-    if text.startswith("BETALING VIA"):
-        return "card"
-    if text.startswith("EUROPESE DOMICILIERING"):
-        return "direct_debit"
-    if (
-        text.startswith("INSTANTOVERSCHRIJVING")
-        or text.startswith("OVERSCHRIJVING")
-        or text.startswith("DOORLOPENDE BETALINGSOPDRACHT")
-    ):
-        return "transfer"
+    text = description.strip().upper()
+    for kind, prefixes in KIND_PREFIXES:
+        if text.startswith(prefixes):
+            return kind
     return "other"
 
 
