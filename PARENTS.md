@@ -1,5 +1,8 @@
 # Parent page: set-up (once, about 20 minutes)
 
+> **Using the family website on Vercel?** Follow [WEBSITE.md](WEBSITE.md) instead.
+> This guide is for the computer version plus a parent page on GitHub Pages.
+
 Each child (Wolf, Kobe, Merel…) runs Boekje on their own computer and clicks
 **Send to parents**. Mama (and Papa) log in on a web page, on a phone or laptop.
 For every child they see the lines to repay. They can tick ✓ or ✕ per line,

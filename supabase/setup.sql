@@ -1,5 +1,6 @@
--- Boekje parent page: run this once in Supabase → SQL Editor → New query → Run.
--- It creates three tables and the rules for who may see and change what.
+-- Boekje: run this once in Supabase → SQL Editor → New query → Run.
+-- (Safe to run again after an update.) It creates the tables and the rules
+-- for who may see and change what.
 -- Every child (e.g. Wolf, Kobe, Merel) sends their own requests from their own
 -- Boekje and only sees their own. Parents (e.g. Mama) see every child's
 -- requests, approve or reject each line, and mark the whole request paid.
@@ -91,6 +92,29 @@ revoke update on public.requests from authenticated;
 grant update (status, status_note, status_by, status_at, paid_amount) on public.requests to authenticated;
 revoke update on public.request_items from authenticated;
 grant update (question, approved) on public.request_items to authenticated;
+
+-- Each person's own Boekje memory on the family website: remembered shops,
+-- earlier choices, Claude's answers, colours, what was already sent.
+-- Only that person can read or change it (not even parents).
+create table if not exists public.user_files (
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  name text not null check (name in ('categories.json', 'settings.json', 'lookups.json', 'history.json', 'sent.json')),
+  body jsonb not null,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, name)
+);
+
+alter table public.user_files enable row level security;
+
+drop policy if exists "own files read" on public.user_files;
+create policy "own files read" on public.user_files
+  for select using (user_id = auth.uid());
+drop policy if exists "own files add" on public.user_files;
+create policy "own files add" on public.user_files
+  for insert with check (user_id = auth.uid() and public.my_role() is not null);
+drop policy if exists "own files change" on public.user_files;
+create policy "own files change" on public.user_files
+  for update using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 -- ---------------------------------------------------------------------------
 -- After creating the accounts (Authentication → Users → Add user), tell

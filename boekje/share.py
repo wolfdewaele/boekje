@@ -19,7 +19,7 @@ from pathlib import Path
 import httpx
 
 from boekje.categories import place_key
-from boekje import device
+from boekje import cloud, device
 from boekje.device import secrets_path
 from boekje.extract import ReportRow
 
@@ -61,6 +61,8 @@ def sent_path() -> Path:
 
 
 def load_portal() -> dict:
+    if cloud.enabled():
+        return {**cloud.config(), "page_url": "/mama/"}
     data = _read_json(portal_path())
     return {
         "url": str(data.get("url") or "").strip().rstrip("/"),
@@ -98,7 +100,8 @@ def _save_session(session: dict | None) -> None:
 
 def status() -> dict:
     portal = load_portal()
-    session = _session()
+    user = cloud.current()
+    session = {"refresh_token": "hosted", "email": user.email} if user else _session()
     return {
         "configured": bool(portal["url"] and portal["anon_key"]),
         "signed_in": bool(session.get("refresh_token")),
@@ -193,6 +196,9 @@ def sign_out() -> dict:
 
 
 def _access_token(portal: dict) -> str:
+    user = cloud.current()
+    if user:
+        return user.token
     session = _session()
     if not session.get("refresh_token"):
         raise ShareError("Sign in to the parent page first: Settings → Parents.")
