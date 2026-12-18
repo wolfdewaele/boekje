@@ -12,6 +12,12 @@ LEGACY_DIR = ROOT / "data"
 
 
 def local_dir() -> Path:
+    # On the family website each signed-in person gets their own temp folder.
+    from boekje import cloud
+
+    hosted = cloud.folder()
+    if hosted is not None:
+        return hosted
     override = os.environ.get("BOEKJE_HOME")
     if override:
         path = Path(override)

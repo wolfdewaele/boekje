@@ -63,6 +63,8 @@ const els = {
   portalPassword: $("portal-password"),
   portalLogin: $("portal-login"),
   portalLogout: $("portal-logout"),
+  accountStatus: $("account-status"),
+  accountSignOut: $("account-sign-out"),
   historyStatus: $("history-status"),
   placeDialog: $("place-dialog"),
   placeForm: $("place-form"),
@@ -590,27 +592,57 @@ async function buildReport() {
 
 /* ------------------------------------------------------------------ Claude */
 
+// Ask Claude a few shops per call, so a long month never hits the website's time limit.
+const LOOKUP_CHUNK = 8;
+
+function lookupChunks(indices) {
+  if (indices) return [indices];
+  const byPlace = new Map();
+  report.rows.forEach((row, i) => {
+    if (!row.can_lookup) return;
+    const key = row.place_key || row.merchant;
+    if (!byPlace.has(key)) byPlace.set(key, []);
+    byPlace.get(key).push(i);
+  });
+  const groups = [...byPlace.values()];
+  const chunks = [];
+  for (let i = 0; i < groups.length; i += LOOKUP_CHUNK) chunks.push(groups.slice(i, i + LOOKUP_CHUNK).flat());
+  return chunks.length ? chunks : [null];
+}
+
 async function lookupRows(indices, force = false) {
   if (!report || lookingUp) return;
+  const chunks = lookupChunks(indices);
   lookingUp = true;
-  const snapshot = report.rows.map((row) => `${row.what}|${row.include}`);
+  const total = { found: 0, from_cache: 0, error: null };
   rerenderKeepingFocus();
   if (indices) {
     indices.forEach((i) => els.rows.querySelector(`tr[data-index="${i}"]`)?.classList.add("busy"));
   }
   try {
-    const data = await apiJson("/api/lookup", { rows: report.rows, indices, force });
-    // Keep anything you changed while Claude was working.
-    data.rows.forEach((row, i) => {
-      if (i < report.rows.length && `${report.rows[i].what}|${report.rows[i].include}` === snapshot[i]) {
-        report.rows[i] = row;
+    for (const [step, chunk] of chunks.entries()) {
+      if (chunks.length > 1) showBanner(`Claude is looking up shops… ${step + 1} of ${chunks.length}`, true);
+      const snapshot = report.rows.map((row) => `${row.what}|${row.include}`);
+      const data = await apiJson("/api/lookup", { rows: report.rows, indices: chunk, force });
+      // Keep anything you changed while Claude was working.
+      data.rows.forEach((row, i) => {
+        if (i < report.rows.length && `${report.rows[i].what}|${report.rows[i].include}` === snapshot[i]) {
+          report.rows[i] = row;
+        }
+      });
+      rerenderKeepingFocus();
+      const stats = data.stats || {};
+      total.found += stats.found || 0;
+      total.from_cache += stats.from_cache || 0;
+      if (stats.error) {
+        total.error = stats.error;
+        break;
       }
-    });
-    const stats = data.stats || {};
-    if (stats.error) {
-      showBanner(`${stats.error}${stats.found ? ` (${stats.found} found before that.)` : ""}`);
+    }
+    if (total.error) {
+      showBanner(`${total.error}${total.found ? ` (${total.found} found before that.)` : ""}`);
     } else {
-      const found = (stats.found || 0) + (stats.from_cache || 0);
+      const found = total.found + total.from_cache;
       showBanner(
         found
           ? `Claude filled in ${found} shop${found === 1 ? "" : "s"}. Check the dotted suggestions, then accept them.`
@@ -749,7 +781,7 @@ async function sendToParents(event) {
     render();
     showBanner(
       `Sent ${result.count} expense${result.count === 1 ? "" : "s"} (${euro.format(result.total)}) to your parents.${
-        portal.page_url ? ` They can log in at ${portal.page_url}` : ""
+        auth.hosted ? " They see it when they sign in." : portal.page_url ? ` They can log in at ${portal.page_url}` : ""
       }`,
       true
     );
@@ -1245,7 +1277,16 @@ window.addEventListener("beforeunload", (event) => {
   }
 });
 
-refreshStatus()
+let auth = { hosted: false };
+
+els.accountSignOut.addEventListener("click", () => auth.signOut?.());
+
+window.boekjeAuth
+  .then((info) => {
+    auth = info || auth;
+    if (auth.hosted) els.accountStatus.textContent = `Signed in as ${auth.name || auth.email} (${auth.email}).`;
+    return refreshStatus();
+  })
   .then(() => {
     els.useAi.checked = Boolean(claude.has_key);
     loadSent();

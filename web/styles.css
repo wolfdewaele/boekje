@@ -628,3 +628,18 @@ tr.open .raw { display: block; }
   .glance { grid-template-columns: 1fr; }
   .empty ol { grid-template-columns: 1fr; }
 }
+
+/* ------------------------------------------------------------ family website */
+body:not(.hosted) .hosted-only,
+body.hosted .local-only { display: none !important; }
+body.signed-out > :not(#family-login) { display: none !important; }
+.family-login { min-height: 100vh; display: grid; place-items: center; padding: 1.5rem; }
+.family-login-card {
+  width: min(24rem, 100%); display: grid; gap: .9rem; padding: 1.8rem;
+  background: var(--sheet, #fffcf7); border: 1px solid var(--rule); border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.family-login-card h1 { margin: 0; font-family: "Fraunces", Georgia, serif; font-size: 2rem; }
+.family-login-card .eyebrow { margin: 0; }
+.family-login-card [data-msg]:empty { display: none; }
+.family-login-card .ghost.small { justify-self: start; }

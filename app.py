@@ -5,14 +5,17 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import tempfile
 from datetime import date, datetime
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse, Response
+from starlette.background import BackgroundTask
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 
 ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
@@ -22,17 +25,55 @@ from boekje.apikey import key_status, save_api_key
 from boekje.categories import forget_category, load_categories, upsert_category
 from boekje.enrich import DEFAULT_MODEL, MissingApiKeyError, lookup_rows, pending_lookups
 from boekje.excel import write_report
-from boekje import history, share
+from boekje import cloud, history, share
 from boekje.pipeline import apply_edits, inspect_csv, row_from_dict, row_to_dict, run_pipeline
+from boekje.device import settings_path
 from boekje.settings import PRESETS, load_settings, save_settings
 
 load_dotenv(ROOT / ".env")
 
 WEB_DIR = ROOT / "web"
-REPORTS_DIR = ROOT / "reports"
-REPORTS_DIR.mkdir(exist_ok=True)
+PARENT_DIR = ROOT / "docs"
+HOSTED = cloud.enabled()
+# On the website the disk is read-only except the temp folder; files are only handed out as downloads.
+REPORTS_DIR = Path(tempfile.gettempdir()) / "boekje-reports" if HOSTED else ROOT / "reports"
+REPORTS_DIR.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(title="Boekje", docs_url=None, redoc_url=None)
+
+# Routes that make no sense on a shared website (they act on this computer).
+LOCAL_ONLY = {"/api/api-key", "/api/open", "/api/open-folder", "/api/portal/sign-in", "/api/portal/sign-out"}
+PUBLIC = {"/api/config"}
+
+
+@app.middleware("http")
+async def family_sign_in(request: Request, call_next):
+    """On the website: every /api call needs a family sign-in and runs on that person's own data."""
+    path = request.url.path
+    if not HOSTED or not path.startswith("/api/") or path in PUBLIC:
+        return await call_next(request)
+    if path in LOCAL_ONLY or (path == "/api/portal" and request.method == "POST"):
+        return JSONResponse({"detail": "Not available on the website."}, status_code=404)
+    header = request.headers.get("authorization", "")
+    token = header[7:].strip() if header.lower().startswith("bearer ") else ""
+    try:
+        user = await run_in_threadpool(cloud.verify, token)
+        await run_in_threadpool(cloud.load_space, user)
+    except cloud.CloudError as exc:
+        return JSONResponse({"detail": str(exc)}, status_code=exc.status)
+    ctx = cloud.activate(user)
+    try:
+        response = await call_next(request)
+    except Exception:
+        cloud.deactivate(ctx)
+        cloud.save_space(user, save=False)
+        raise
+    cloud.deactivate(ctx)
+    try:
+        await run_in_threadpool(cloud.save_space, user, response.status_code < 400)
+    except cloud.CloudError as exc:
+        return JSONResponse({"detail": str(exc)}, status_code=exc.status)
+    return response
 
 
 class ExportPayload(BaseModel):
@@ -158,11 +199,42 @@ def _claude_info() -> dict:
     }
 
 
+@app.get("/api/config")
+def site_config() -> dict:
+    """Public: tells the page whether to ask for a family sign-in."""
+    cfg = cloud.config() if HOSTED else {"url": "", "anon_key": ""}
+    return {"hosted": HOSTED, "supabase_url": cfg["url"], "supabase_anon_key": cfg["anon_key"]}
+
+
+@app.get("/mama/config.js")
+def parent_page_config() -> Response:
+    """The parent page's settings come from the server on the website, from docs/config.js otherwise."""
+    if not HOSTED:
+        return FileResponse(PARENT_DIR / "config.js", media_type="text/javascript")
+    import json
+
+    cfg = cloud.config()
+    body = {
+        "supabaseUrl": cfg["url"],
+        "supabaseAnonKey": cfg["anon_key"],
+        "childName": "",
+        "payTo": {"name": "", "iban": ""},
+        "language": os.environ.get("BOEKJE_PARENT_LANGUAGE", "nl"),
+        "appUrl": "/",
+    }
+    return Response(f"window.BOEKJE_PORTAL = {json.dumps(body)};\n", media_type="text/javascript")
+
+
 @app.get("/api/status")
 def status() -> dict:
     settings = load_settings()
+    user = cloud.current()
+    if user and not settings_path().exists() and user.name:
+        settings = save_settings({"name": user.name})
     claude = _claude_info()
     return {
+        "hosted": HOSTED,
+        "user": {"email": user.email, "name": user.name, "role": user.role} if user else None,
         "has_api_key": claude["has_key"],
         "claude": claude,
         "portal": share.status(),
@@ -324,6 +396,7 @@ def export_xlsx(payload: ExportPayload) -> FileResponse:
         path,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         filename=path.name,
+        background=BackgroundTask(path.unlink, missing_ok=True) if HOSTED else None,
     )
 
 
@@ -403,6 +476,7 @@ def portal_withdraw(payload: WithdrawPayload) -> dict:
     return {"ok": True}
 
 
+app.mount("/mama", StaticFiles(directory=PARENT_DIR, html=True), name="parents")
 app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")
 
 

@@ -154,9 +154,9 @@
       </div>
       <div class="output-actions">
         <button id="copy-total" type="button" class="ghost">Copy total</button>
-        <button id="open-folder" type="button" class="ghost">Show in folder</button>
+        <button id="open-folder" type="button" class="ghost local-only">Show in folder</button>
         <button id="download" type="button" class="ghost">Download .xlsx</button>
-        <button id="open-file" type="button" class="ghost">Open spreadsheet</button>
+        <button id="open-file" type="button" class="ghost local-only">Open spreadsheet</button>
         <button id="send-parents" type="button" class="primary">Send to parents</button>
       </div>
     </div>
@@ -168,7 +168,8 @@
         <h2 id="settings-title">Settings</h2>
         <button type="button" class="icon-btn" id="close-settings" aria-label="Close">✕</button>
       </div>
-      <p class="settings-note">Everything here stays on this computer.</p>
+      <p class="settings-note local-only">Everything here stays on this computer.</p>
+      <p class="settings-note hosted-only">Saved in your own family account. Only you can see it.</p>
 
       <section class="settings-section">
         <h3>Looks &amp; name</h3>
@@ -191,7 +192,13 @@
         </div>
       </section>
 
-      <section class="settings-section">
+      <section class="settings-section hosted-only">
+        <h3>Account</h3>
+        <p class="key-status" id="account-status">Signed in.</p>
+        <button type="button" class="ghost small" id="account-sign-out">Sign out</button>
+      </section>
+
+      <section class="settings-section local-only">
         <h3>Claude</h3>
         <p class="settings-note">Claude looks up who you paid and guesses what you bought. Only the shop name, date, amount and bank text are sent, without card or account numbers. Each shop is looked up once and remembered. Get a key at <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>.</p>
         <p class="key-status" id="key-status">No key yet.</p>
@@ -202,7 +209,7 @@
         </div>
       </section>
 
-      <section class="settings-section">
+      <section class="settings-section local-only">
         <h3>Parents</h3>
         <p class="settings-note">Send the ticked list to a page where your parents log in, see the total and mark it paid. Only date, What, shop and amount are sent. Set-up steps are in <strong>PARENTS.md</strong>.</p>
         <label class="settings-field wide">
@@ -330,6 +337,7 @@
     </form>
   </dialog>
 
+  <script src="/auth.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

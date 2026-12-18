@@ -139,8 +139,9 @@
       el.textContent = t(el.dataset.t);
     });
     $("lang").textContent = lang === "nl" ? "EN" : "NL";
-    $("title").textContent = t("title", cfg.childName || "Wolf");
-    document.title = `${t("title", cfg.childName || "Wolf")} · ${lang === "nl" ? "terugbetalen" : "repay"}`;
+    const heading = cfg.childName ? t("title", cfg.childName) : "Boekje";
+    $("title").textContent = heading;
+    document.title = `${heading} · ${lang === "nl" ? "terugbetalen" : "repay"}`;
     if (user) render();
   }
 
@@ -270,6 +271,11 @@
   async function load() {
     const { data: member } = await db.from("members").select("role, display_name").eq("user_id", user.id).maybeSingle();
     role = member?.role || null;
+    // On the family website children use the full app; this page is for parents.
+    if (role === "child" && cfg.appUrl) {
+      location.href = cfg.appUrl;
+      return;
+    }
     if (member?.display_name) $("title").textContent = role === "parent" ? `Boekje · ${member.display_name}` : t("title", member.display_name);
     if (!member) {
       banner(t("notMember"));

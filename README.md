@@ -6,6 +6,8 @@ You download your spending from the bank. Boekje turns that into a list. You tic
 
 You do **not** need to know anything about coding, GitHub, or the terminal.
 
+**Family website:** Boekje can also run as one website for the whole family (children send, parents approve and pay). Set-up: [WEBSITE.md](WEBSITE.md).
+
 ---
 
 ## Nederlands
