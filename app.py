@@ -26,6 +26,7 @@ from boekje.categories import forget_category, load_categories, upsert_category
 from boekje.enrich import MissingApiKeyError, lookup_rows, pending_lookups, provider
 from boekje.excel import write_report
 from boekje import cloud, history, share
+from boekje.parse import is_savings
 from boekje.pipeline import apply_edits, inspect_csv, row_from_dict, row_to_dict, run_pipeline
 from boekje.device import settings_path
 from boekje.settings import PRESETS, load_settings, save_settings
@@ -274,7 +275,7 @@ async def inspect(file: UploadFile = File(...)) -> JSONResponse:
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     outgoing = [
-        txn for txn in transactions if txn.amount < 0 and not txn.description.startswith("AUTOMATISCH SPAREN")
+        txn for txn in transactions if txn.amount < 0 and not is_savings(txn.description)
     ]
     incoming = [txn for txn in transactions if txn.amount > 0]
     return JSONResponse(

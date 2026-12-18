@@ -18,6 +18,20 @@ REQUIRED_COLUMNS = (
     "Naam tegenpartij",
     "Vrije mededeling",
 )
+# KBC exports in English (app or KBC Touch set to English) use these names.
+COLUMN_ALIASES = {
+    "Date": "Datum",
+    "Description": "Omschrijving",
+    "Amount": "Bedrag",
+    "Counterparty name": "Naam tegenpartij",
+    "Free-format reference": "Vrije mededeling",
+}
+SAVINGS_PREFIXES = ("AUTOMATISCH SPAREN", "AUTOMATIC SAVINGS")
+
+
+def is_savings(description: str) -> bool:
+    """KBC's automatic transfer to your own savings account (not a real expense)."""
+    return description.strip().upper().startswith(SAVINGS_PREFIXES)
 
 
 @dataclass(frozen=True)
@@ -78,6 +92,9 @@ def load_transactions_from_bytes(raw: bytes) -> list[Transaction]:
         dtype=str,
         keep_default_na=False,
     )
+    df.columns = [str(col).strip() for col in df.columns]
+    if "Datum" not in df.columns:
+        df = df.rename(columns=COLUMN_ALIASES)
     missing = [col for col in REQUIRED_COLUMNS if col not in df.columns]
     if missing:
         raise ValueError(f"CSV is missing columns: {', '.join(missing)}")
