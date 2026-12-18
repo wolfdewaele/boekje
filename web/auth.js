@@ -115,7 +115,12 @@
       showLogin();
       return new Promise(() => {}); // wait for the sign-in (it reloads the page)
     }
-    const { data: member } = await client.from("members").select("role, display_name").eq("user_id", user.id).maybeSingle();
+    const { data: member, error } = await client.from("members").select("role, display_name").eq("user_id", user.id).maybeSingle();
+    if (error) {
+      showLogin(`Could not read the family list: ${error.message}. Run supabase/setup.sql again (see WEBSITE.md).`);
+      await client.auth.signOut();
+      return new Promise(() => {});
+    }
     if (!member) {
       showLogin("This account is not in the family list yet. Ask Wolf to add you.");
       await client.auth.signOut();
