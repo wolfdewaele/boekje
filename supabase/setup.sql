@@ -87,6 +87,16 @@ drop policy if exists "family asks questions" on public.request_items;
 create policy "parents decide items" on public.request_items
   for update using (public.my_role() = 'parent') with check (public.my_role() = 'parent');
 
+-- Newer Supabase projects do not open new tables to signed-in users by
+-- default. Give the family accounts table access; the policies above still
+-- decide which rows each person sees.
+grant usage on schema public to authenticated;
+grant select on public.members to authenticated;
+grant select, insert, delete on public.requests to authenticated;
+grant select, insert on public.request_items to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on function public.my_role() to authenticated;
+
 -- Only the status fields of a request, and the decision/question of an item, can change.
 revoke update on public.requests from authenticated;
 grant update (status, status_note, status_by, status_at, paid_amount) on public.requests to authenticated;
@@ -105,6 +115,7 @@ create table if not exists public.user_files (
 );
 
 alter table public.user_files enable row level security;
+grant select, insert, update on public.user_files to authenticated;
 
 drop policy if exists "own files read" on public.user_files;
 create policy "own files read" on public.user_files

@@ -269,7 +269,11 @@
   }
 
   async function load() {
-    const { data: member } = await db.from("members").select("role, display_name").eq("user_id", user.id).maybeSingle();
+    const { data: member, error: memberError } = await db.from("members").select("role, display_name").eq("user_id", user.id).maybeSingle();
+    if (memberError) {
+      banner(memberError.message);
+      return;
+    }
     role = member?.role || null;
     // On the family website children use the full app; this page is for parents.
     if (role === "child" && cfg.appUrl) {

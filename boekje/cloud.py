@@ -98,7 +98,9 @@ def verify(token: str) -> User:
     member = _request(
         "GET", "/rest/v1/members", token, params={"select": "role,display_name", "user_id": f"eq.{user.id}"}
     )
-    rows = member.json() if member.status_code == 200 else []
+    if member.status_code != 200:
+        raise CloudError("Could not read the family list. Run supabase/setup.sql again (see WEBSITE.md).", 502)
+    rows = member.json()
     if not rows:
         raise CloudError("Your account is not in the family list yet. Ask Wolf to add you (see WEBSITE.md).", 403)
     user.role = str(rows[0].get("role") or "")
