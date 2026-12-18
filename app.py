@@ -23,7 +23,7 @@ if str(ROOT) not in sys.path:
 
 from boekje.apikey import key_status, save_api_key
 from boekje.categories import forget_category, load_categories, upsert_category
-from boekje.enrich import DEFAULT_MODEL, MissingApiKeyError, lookup_rows, pending_lookups
+from boekje.enrich import MissingApiKeyError, lookup_rows, pending_lookups, provider
 from boekje.excel import write_report
 from boekje import cloud, history, share
 from boekje.pipeline import apply_edits, inspect_csv, row_from_dict, row_to_dict, run_pipeline
@@ -193,10 +193,8 @@ def _rows_to_dicts(rows) -> list[dict]:
 
 
 def _claude_info() -> dict:
-    return {
-        **key_status(),
-        "model": os.environ.get("ANTHROPIC_MODEL", "").strip() or DEFAULT_MODEL,
-    }
+    who = provider()
+    return {**key_status(), "model": who["model"], "provider": who["name"], "web_search": who["web_search"]}
 
 
 @app.get("/api/config")

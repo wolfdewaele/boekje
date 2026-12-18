@@ -15,6 +15,7 @@ import re
 from dataclasses import replace
 from pathlib import Path
 
+from boekje import free_lookup
 from boekje.apikey import get_api_key
 from boekje.categories import place_key
 from boekje.device import lookups_path
@@ -237,6 +238,36 @@ def _model() -> str:
     return os.environ.get("ANTHROPIC_MODEL", "").strip() or DEFAULT_MODEL
 
 
+def provider(api_key: str | None = None) -> dict:
+    """Who answers the lookups: Claude when a Claude key is set, else the free Gemini option."""
+    key = api_key if api_key is not None else get_api_key()
+    if key:
+        return {"name": "Claude", "model": _model(), "web_search": True}
+    if free_lookup.gemini_key():
+        return {"name": "Gemini", "model": free_lookup.gemini_model(), "web_search": bool(free_lookup.tavily_key())}
+    return {"name": "Claude", "model": _model(), "web_search": False}
+
+
+def _lookup_free(todo: list[dict], stats: dict) -> list[dict]:
+    """Free option: Tavily web results + Gemini. Returns raw results; errors go into stats."""
+    raw: list[dict] = []
+    key = free_lookup.gemini_key()
+    for start in range(0, len(todo), BATCH_SIZE):
+        batch = free_lookup.add_search_results(todo[start : start + BATCH_SIZE], free_lookup.tavily_key())
+        stats["asked"] += len(batch)
+        try:
+            text = free_lookup.ask_gemini(SYSTEM_PROMPT, batch, key)
+        except free_lookup.FreeLookupError as exc:
+            stats["error"] = str(exc)
+            break
+        results = _parse_text_results(text)
+        if not results:
+            stats["error"] = "Gemini did not return any results. Try again."
+            break
+        raw.extend(results)
+    return raw
+
+
 def _web_search_tool(model: str) -> dict:
     # Dynamic-filtering web search needs Claude 4.6 or later.
     legacy = model.startswith(("claude-3", "claude-haiku-4-5", "claude-sonnet-4-5", "claude-opus-4-5", "claude-opus-4-1", "claude-sonnet-4-", "claude-opus-4-0"))
@@ -257,6 +288,12 @@ def _make_client(api_key: str):
             "The anthropic package is not installed. Start Boekje with the Start file so it installs."
         ) from exc
     if not api_key:
+        from boekje import cloud
+
+        if cloud.enabled():
+            raise MissingApiKeyError(
+                "No lookup key is set for the website. Add ANTHROPIC_API_KEY or GEMINI_API_KEY in Vercel (see WEBSITE.md)."
+            )
         raise MissingApiKeyError(
             "Add your Claude API key first: click Settings and paste it under “Claude”."
         )
@@ -364,8 +401,20 @@ def lookup_rows(
         else:
             todo.append(item)
 
+    key = api_key if api_key is not None else get_api_key()
+    if todo and not key and free_lookup.gemini_key():
+        wanted = {item["id"] for item in todo}
+        for item in _lookup_free(todo, stats):
+            result = _normalize_result(item)
+            item_id = str(item.get("id") or "").strip() if isinstance(item, dict) else ""
+            if result and item_id in wanted:
+                found[item_id] = result
+                cache[item_id] = result
+                stats["found"] += 1
+        save_cache(cache, cache_path)
+        return apply_lookups(rows, found), stats
+
     if todo:
-        key = api_key if api_key is not None else get_api_key()
         anthropic, client = _make_client(key)
         model = _model()
         web_search = os.environ.get("BOEKJE_WEB_SEARCH", "1").strip().lower() not in {"0", "false", "no", "off"}

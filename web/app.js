@@ -112,6 +112,7 @@ let settings = {
 };
 let presets = {};
 let claude = { has_key: false };
+let auth = { hosted: false };
 let portal = { configured: false, signed_in: false };
 let saveTimer = null;
 let placeIndex = null;
@@ -131,7 +132,7 @@ const STATUS_LABEL = {
   custom: "Saved rule",
   incoming: "Money in",
   split: "Split",
-  ai: "✦ Claude guess",
+  ai: "✦ Suggestion",
   history: "From last time",
   recurring: "↻ Monthly · auto",
   typed: "Typed",
@@ -253,6 +254,8 @@ async function saveSettings() {
   const data = await apiJson("/api/settings", currentSettingsPayload());
   applyTheme(data.settings);
 }
+
+const aiName = () => claude.provider || "Claude";
 
 function renderClaude() {
   if (claude.has_key) {
@@ -379,8 +382,8 @@ function renderGlance() {
   els.lookupAll.disabled = lookingUp;
   els.lookupAll.classList.toggle("busy", lookingUp);
   els.lookupAllLabel.textContent = lookingUp
-    ? "Claude is looking up…"
-    : `Ask Claude about ${t.pending} shop${t.pending === 1 ? "" : "s"}`;
+    ? `${aiName()} is looking up…`
+    : `Ask ${aiName()} about ${t.pending} shop${t.pending === 1 ? "" : "s"}`;
   els.acceptAll.hidden = t.suggestions === 0;
   els.acceptAll.textContent = `Accept ${t.suggestions} suggestion${t.suggestions === 1 ? "" : "s"}`;
   els.reviewBar.hidden = t.review === 0 && !showLookup && !lookingUp;
@@ -391,8 +394,8 @@ function renderGlance() {
   const bits = [];
   if (t.suggestions) bits.push(`${t.suggestions} suggestion${t.suggestions === 1 ? "" : "s"} (dotted underline)`);
   if (unknown > 0) bits.push(`${unknown} still need you (grey text)`);
-  if (showLookup && !claude.has_key) bits.push("add a Claude key in Settings to get suggestions");
-  els.reviewSub.textContent = bits.length ? `${bits.join(" · ")}.` : "Claude can name the shops and guess what you bought.";
+  if (showLookup && !claude.has_key) bits.push((auth.hosted ? "no lookup key is set for the website yet" : "add a Claude key in Settings to get suggestions"));
+  els.reviewSub.textContent = bits.length ? `${bits.join(" · ")}.` : `${aiName()} can name the shops and guess what you bought.`;
 }
 
 function chipFor(row) {
@@ -432,8 +435,8 @@ function rowActions(row, idx) {
   if (claude.has_key && (row.can_lookup || row.status === "ai") && row.merchant) {
     out.push(
       `<button type="button" class="icon-btn lookup-btn" data-index="${idx}" title="${
-        row.status === "ai" ? "Ask Claude again" : "Ask Claude who this is"
-      }" aria-label="Ask Claude" ${lookingUp ? "disabled" : ""}>✦</button>`
+        row.status === "ai" ? `Ask ${aiName()} again` : `Ask ${aiName()} who this is`
+      }" aria-label="Ask ${aiName()}" ${lookingUp ? "disabled" : ""}>✦</button>`
     );
   }
   out.push(`<button type="button" class="icon-btn split-btn" data-index="${idx}" title="Split this expense" aria-label="Split" ${lookingUp ? "disabled" : ""}>⑂</button>`);
@@ -621,7 +624,7 @@ async function lookupRows(indices, force = false) {
   }
   try {
     for (const [step, chunk] of chunks.entries()) {
-      if (chunks.length > 1) showBanner(`Claude is looking up shops… ${step + 1} of ${chunks.length}`, true);
+      if (chunks.length > 1) showBanner(`${aiName()} is looking up shops… ${step + 1} of ${chunks.length}`, true);
       const snapshot = report.rows.map((row) => `${row.what}|${row.include}`);
       const data = await apiJson("/api/lookup", { rows: report.rows, indices: chunk, force });
       // Keep anything you changed while Claude was working.
@@ -645,8 +648,8 @@ async function lookupRows(indices, force = false) {
       const found = total.found + total.from_cache;
       showBanner(
         found
-          ? `Claude filled in ${found} shop${found === 1 ? "" : "s"}. Check the dotted suggestions, then accept them.`
-          : "Claude had nothing new to add.",
+          ? `${aiName()} filled in ${found} shop${found === 1 ? "" : "s"}. Check the dotted suggestions, then accept them.`
+          : `${aiName()} had nothing new to add.`,
         true
       );
     }
@@ -1276,8 +1279,6 @@ window.addEventListener("beforeunload", (event) => {
     event.preventDefault();
   }
 });
-
-let auth = { hosted: false };
 
 els.accountSignOut.addEventListener("click", () => auth.signOut?.());
 

@@ -5,13 +5,20 @@ KBC export, check what Boekje and Claude filled in, and click **Send to parents*
 Mama (and Papa) sign in on the same address, from a phone or laptop, and land on
 the parent page: tick ✓ or ✕ per line, ask a question, mark the whole list **paid**.
 
-Set-up takes about 20 minutes, once. It uses three accounts:
+Set-up takes about 20 minutes, once. It uses:
 
 * **Supabase** (free): the logins and the database.
 * **Vercel** (free Hobby plan): runs the website from this GitHub repository.
-* **Claude API key** (pay per use, from [console.anthropic.com](https://console.anthropic.com/settings/keys)):
-  looks up the shops. Everyone in the family uses this one key, and each shop is
-  looked up once per person and then remembered.
+* Optional, to look up unknown shops, **one** of:
+  * **Claude** (best, pay per use): an API key from [console.anthropic.com](https://console.anthropic.com/settings/keys).
+  * **The free option**: a Gemini key from [aistudio.google.com](https://aistudio.google.com/apikey)
+    (free tier) plus a Tavily key from [tavily.com](https://tavily.com) (about 1,000 free
+    web searches a month). Gemini reads the search results and guesses. Less accurate than
+    Claude, and Google may use free-tier data (shop names, dates, amounts, bank text
+    without card or account numbers) to improve its products.
+
+  Everyone in the family uses the same key(s). Each shop is looked up once per person
+  and then remembered. With no key at all everything else still works.
 
 **What is stored where.** The bank file is sent to the website over HTTPS, read
 in memory and never saved. What *is* saved in Supabase, per person, is what
@@ -64,8 +71,10 @@ The lists sent to the parents hold just date, What, shop and amount.
    | --- | --- |
    | `SUPABASE_URL` | the Project URL from step 1.6 |
    | `SUPABASE_ANON_KEY` | the publishable / anon key from step 1.6 |
-   | `ANTHROPIC_API_KEY` | your Claude API key (`sk-ant-…`) |
-   | `ANTHROPIC_MODEL` | optional, defaults to `claude-opus-5-5` |
+   | `ANTHROPIC_API_KEY` | your Claude API key (`sk-ant-…`), **or** leave it out and use the free option: |
+   | `GEMINI_API_KEY` | free option: your Gemini key from Google AI Studio |
+   | `TAVILY_API_KEY` | free option: your Tavily key (`tvly-…`), lets Gemini search the web |
+   | `ANTHROPIC_MODEL` / `GEMINI_MODEL` | optional, default `claude-opus-5-5` / `gemini-3.8-flash` |
    | `BOEKJE_PARENT_LANGUAGE` | optional, `nl` (default) or `en` for the parent page |
 
 3. Click **Deploy**. After a minute you get an address like `https://boekje-xyz.vercel.app`
@@ -98,7 +107,9 @@ On a phone, *Add to Home Screen* makes it feel like an app.
 **“Not available on the website”** — that button only works in the computer
 version (opening Excel or a folder). Use **Download .xlsx**.
 
-**Claude says the key is missing or wrong** — check `ANTHROPIC_API_KEY` in Vercel
+**The free limit is used up** — Gemini's free tier has a daily limit; it resets the next day.
+
+**The lookup says the key is missing or wrong** — check `ANTHROPIC_API_KEY` (or `GEMINI_API_KEY` / `TAVILY_API_KEY`) in Vercel
 (**Settings → Environment Variables**), then **Deployments → … → Redeploy**.
 
 **The page keeps asking to sign in** — `SUPABASE_URL` / `SUPABASE_ANON_KEY` in Vercel

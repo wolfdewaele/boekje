@@ -30,6 +30,9 @@ def get_api_key(path: Path | None = None) -> str:
 def key_status(path: Path | None = None) -> dict:
     env_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
     key = env_key or _saved_key(path)
+    if not key and os.environ.get("GEMINI_API_KEY", "").strip():
+        # The free option (Gemini, optionally with Tavily search) is set up on the server.
+        return {"has_key": True, "source": "env", "hint": "free"}
     if not key:
         return {"has_key": False, "source": None, "hint": ""}
     return {
